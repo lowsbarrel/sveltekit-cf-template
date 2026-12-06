@@ -1,0 +1,20 @@
+{
+	"path": ["packages", "apps", "scripts"],
+	"ignore": [
+		"**/node_modules/**",
+		"**/.svelte-kit/**",
+		"**/build/**",
+		"**/dist/**",
+		"**/drizzle/**",
+		"**/paraglide/**",
+		"apps/*/src/app.html",
+		"apps/*/src/worker-configuration.d.ts",
+		"**/static/**",
+		"**/messages/*.json"
+	],
+	"minTokens": 50,
+	"threshold": 0,
+	"gitignore": true,
+	"reporters": ["console"],
+	"exitCode": 1
+}

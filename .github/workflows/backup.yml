@@ -34,7 +34,7 @@ jobs:
             exit 0
           fi
           if [ -z "${BACKUP_AGE_PUBLIC_KEY:-}" ]; then
-            echo "::error::Backups are configured but BACKUP_AGE_PUBLIC_KEY is unset. An off-site full-database dump must be encrypted; generate an age key and set the secret. See docs/backups.md."
+            echo "::error::Backups are configured but BACKUP_AGE_PUBLIC_KEY is unset. An off-site full-database dump must be encrypted; generate an age key and set the secret. See docs/architecture/backups.md."
             exit 1
           fi
           echo "configured=true" >> "$GITHUB_OUTPUT"

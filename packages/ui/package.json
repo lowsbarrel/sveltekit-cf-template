@@ -1,0 +1,30 @@
+{
+	"name": "@template/ui",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"exports": {
+		"./*.js": "./src/*.ts",
+		"./*": "./src/*"
+	},
+	"scripts": {
+		"typecheck": "bunx --bun svelte-check --tsconfig ./tsconfig.json --fail-on-warnings $SVELTE_CHECK_FLAGS"
+	},
+	"dependencies": {
+		"@lucide/svelte": "^1.23.0",
+		"bits-ui": "^2.21.0",
+		"clsx": "^2.1.1",
+		"tailwind-merge": "^3.6.0"
+	},
+	"devDependencies": {
+		"@inlang/paraglide-js": "^2.29.3",
+		"@sveltejs/kit": "^3.2.0",
+		"@tailwindcss/vite": "^4.3.5",
+		"svelte-check": "^4.7.8",
+		"tailwindcss": "^4.3.5",
+		"vite": "^8.3.8"
+	},
+	"peerDependencies": {
+		"svelte": "^5.57.3"
+	}
+}

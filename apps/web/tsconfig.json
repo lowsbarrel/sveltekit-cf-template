@@ -1,0 +1,9 @@
+{
+	"extends": ["../../tsconfig.base.json", "$app/tsconfig"],
+	"compilerOptions": {
+		"types": ["$app/types", "./src/worker-configuration.d.ts", "@cloudflare/vitest-plugin/types"],
+		"checkJs": false
+	},
+	"include": ["src", "scripts", "tests", "e2e", "smoke", "*"],
+	"exclude": ["src/service-worker"]
+}

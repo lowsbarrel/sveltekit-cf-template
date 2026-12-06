@@ -2,14 +2,13 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
-			"name": "Dev: full stack",
-			"type": "node",
+			"name": "Dev: web",
+			"type": "bun",
 			"request": "launch",
-			"runtimeExecutable": "bun",
-			"runtimeArgs": ["run", "dev"],
-			"cwd": "${workspaceFolder}/app",
-			"console": "integratedTerminal",
-			"skipFiles": ["<node_internals>/**", "**/node_modules/**"],
+			"runtimeArgs": ["--bun"],
+			"program": "${workspaceFolder}/node_modules/vite/bin/vite.js",
+			"args": ["dev"],
+			"cwd": "${workspaceFolder}/apps/web",
 			"serverReadyAction": {
 				"pattern": "Local: +(https?://\\S+)",
 				"uriFormat": "%s",
@@ -18,13 +17,12 @@
 		},
 		{
 			"name": "Vitest: current file",
-			"type": "node",
+			"type": "bun",
 			"request": "launch",
-			"program": "${workspaceFolder}/app/node_modules/vitest/vitest.mjs",
-			"args": ["run", "${file}", "--inspect-brk=9229", "--no-file-parallelism"],
-			"cwd": "${workspaceFolder}/app",
-			"console": "integratedTerminal",
-			"skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+			"runtimeArgs": ["--bun"],
+			"program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+			"args": ["run", "${file}", "--no-file-parallelism"],
+			"cwd": "${workspaceFolder}"
 		},
 		{
 			"name": "Attach to workerd",
@@ -35,25 +33,6 @@
 			"resolveSourceMapLocations": null,
 			"attachExistingChildren": false,
 			"autoAttachChildProcesses": false
-		},
-		{
-			"name": "Attach to Chromium",
-			"type": "chrome",
-			"request": "attach",
-			"port": 9229,
-			"webRoot": "${workspaceFolder}/app"
-		}
-	],
-	"compounds": [
-		{
-			"name": "Debug current test file",
-			"configurations": ["Attach to workerd", "Vitest: current file"],
-			"stopAll": true
-		},
-		{
-			"name": "Debug current component test",
-			"configurations": ["Attach to Chromium", "Vitest: current file"],
-			"stopAll": true
 		}
 	]
 }

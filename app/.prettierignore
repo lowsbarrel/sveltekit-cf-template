@@ -1,8 +1,0 @@
-package-lock.json
-bun.lock
-yarn.lock
-bun.lockb
-/static/
-/drizzle/
-/project.inlang/*
-!/project.inlang/settings.json

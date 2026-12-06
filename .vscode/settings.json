@@ -1,30 +1,37 @@
 {
-	"editor.defaultFormatter": "esbenp.prettier-vscode",
-	"editor.formatOnSave": true,
+	"editor.formatOnSave": false,
 	"editor.codeActionsOnSave": {
-		"source.fixAll.eslint": "explicit"
+		"source.fixAll.oxc": "explicit"
 	},
-	"[svelte]": {
-		"editor.defaultFormatter": "esbenp.prettier-vscode"
-	},
-	"eslint.validate": ["javascript", "typescript", "svelte"],
-	"eslint.workingDirectories": ["app"],
-
-	"js/ts.tsdk.path": "app/node_modules/typescript/lib",
+	"js/ts.tsdk.path": "node_modules/typescript/lib",
 	"js/ts.tsdk.promptToUseWorkspaceVersion": true,
 	"svelte.enable-ts-plugin": true,
-
+	"tailwindCSS.experimental.configFile": "packages/ui/src/app.css",
+	"tailwindCSS.classFunctions": ["cn", "tv"],
 	"npm.packageManager": "bun",
 	"files.exclude": {
 		"**/.svelte-kit": true,
 		"**/.wrangler": true
 	},
 	"search.exclude": {
-		"**/node_modules": true
+		"**/node_modules": true,
+		"**/drizzle/meta": true
 	},
 	"files.readonlyInclude": {
-		"app/src/worker-configuration.d.ts": true,
-		"app/src/lib/paraglide/**": true
+		"apps/*/src/worker-configuration.d.ts": true,
+		"apps/*/src/lib/paraglide/**": true,
+		"apps/web/drizzle/**": true
 	},
-	"files.eol": "\n"
+	"files.eol": "\n",
+	"oxc.useExecPath": true,
+	"vitest.nodeExecutable": "bun",
+	"vitest.nodeExecArgs": ["--bun"],
+	"emeraldwalk.runonsave": {
+		"commands": [
+			{
+				"match": "\\.(ts|js|svelte|css|json|jsonc|md|ya?ml|html)$",
+				"cmd": "bun fmt \"${file}\""
+			}
+		]
+	}
 }

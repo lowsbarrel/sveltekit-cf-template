@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories: [/, /.github/actions/setup]
     schedule:
       interval: weekly
     cooldown:
@@ -11,7 +11,7 @@ updates:
       include: scope
 
   - package-ecosystem: bun
-    directory: /app
+    directory: /
     schedule:
       interval: weekly
     cooldown:
