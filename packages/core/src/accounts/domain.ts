@@ -40,8 +40,3 @@ export interface UserPasskey {
 	deviceType: string;
 	createdAt: Date;
 }
-
-export interface OwnedSubscription {
-	status: string;
-	currentPeriodEnd: Date | null;
-}

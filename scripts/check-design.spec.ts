@@ -9,15 +9,16 @@ it('flags raw palette, hex colors and local CSS in components', () => {
 	expect(
 		check({
 			'apps/web/src/routes/+page.svelte':
-				'<p class="text-blue-600">a</p>\n<p class="bg-white text-primary-700">b</p>\n<style>p {}</style>',
+				'<p class="text-blue-600 ring-sky-300">a</p>\n<p class="bg-white text-primary-700">b</p>\n<style>p {}</style>',
 			'packages/ui/src/components/ui/Card.svelte': '<div class="border-gray-200 fill-[#fff]"></div>'
 		})
 	).toEqual([
-		'apps/web/src/routes/+page.svelte:1 raw `blue-` palette - use the `primary-*` brand token (`blue-6`)',
 		'apps/web/src/routes/+page.svelte:2 `text-primary-*` - use `text-link`, readable in dark mode (`text-primary-7`)',
-		'apps/web/src/routes/+page.svelte:2 raw neutral/status palette - use the semantic tokens so dark mode works (`bg-white`)',
+		'apps/web/src/routes/+page.svelte:1 raw palette - use the `primary-*` brand token or a semantic token so dark mode works (`text-blue-6`)',
+		'apps/web/src/routes/+page.svelte:1 raw palette - use the `primary-*` brand token or a semantic token so dark mode works (`ring-sky-3`)',
+		'apps/web/src/routes/+page.svelte:2 raw palette - use the `primary-*` brand token or a semantic token so dark mode works (`bg-white`)',
 		'apps/web/src/routes/+page.svelte:3 local CSS - use utilities or extend the primitive in packages/ui (`<style`)',
-		'packages/ui/src/components/ui/Card.svelte:1 raw neutral/status palette - use the semantic tokens so dark mode works (`gray-2`)',
+		'packages/ui/src/components/ui/Card.svelte:1 raw palette - use the `primary-*` brand token or a semantic token so dark mode works (`border-gray-2`)',
 		'packages/ui/src/components/ui/Card.svelte:1 hex color - define a token in packages/ui/src/app.css (`#fff`)'
 	]);
 });

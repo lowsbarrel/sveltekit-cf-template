@@ -62,23 +62,27 @@ The pattern, from the shipped todos example (`packages/core/src/todos/service.ts
 ```ts
 export async function addTodo(ports: TodoPorts, actor: Actor, input: unknown): Promise<Todo> {
 	const { organizationId, title } = parse(addTodoInput, input);
-	await requireWithinLimit(
-		ports.billing,
-		organizationId,
-		'maxTodos',
-		await ports.todos.count(actor.id)
-	);
-	return ports.todos.add(actor.id, title);
+	await requireMember(ports.organizations, actor, organizationId); // the quota applies to the caller's own org only
+	return ports.todos.lockedForUser(actor.id, async (todos) => {
+		// one transaction holding this user's advisory lock: count + check + insert are one step
+		await requireWithinLimit(
+			ports.billing,
+			organizationId,
+			'maxTodos',
+			await todos.count(actor.id)
+		);
+		return todos.add(actor.id, title);
+	});
 }
 ```
 
-`requireWithinLimit` resolves the org's current plan (its paid tier while entitled, else free) and compares your count to that plan's limit. It's agnostic about _what_ is counted - you supply the current count.
+`requireWithinLimit` resolves the org's current plan - its best paid tier, a subscription **or** a lifetime purchase, else free - and compares your count to that plan's limit (via the single `planForOrg` resolver). It's agnostic about _what_ is counted - you supply the current count. **Count, check, and write must be one step**: take an advisory lock in the same transaction as the insert, or two concurrent requests both pass the check and overshoot the cap. The organization invite hook is the one place this can't be atomic (better-auth inserts the invitation after the hook), so it may overshoot by the number of simultaneous requests.
 
 ## Add a new limit
 
 1. Add the key to `PlanLimits` in `packages/core/src/billing/domain.ts` and give every plan a value.
 2. (Optional) Add a feature bullet in `planFeatures` (`#lib/plan-display.ts`) + a message.
-3. Call `requireWithinLimit(ports.billing, orgId, 'yourKey', currentCount)` (from `packages/core/src/billing/service.ts`) before the write; the feature's ports need `billing`.
+3. Call `requireWithinLimit(ports.billing, orgId, 'yourKey', currentCount)` (from `packages/core/src/billing/service.ts`) inside the write's transaction (see the lock note above); the feature's ports need `billing`.
 
 ## Add a new paid tier
 

@@ -1,5 +1,5 @@
 import type { OrganizationRepository } from '@template/core/organizations/ports';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 import type { Db } from '../client';
 import { invitation, member, organization, session, user } from '../schema';
 
@@ -60,7 +60,11 @@ export function organizationRepository(db: Db): OrganizationRepository {
 				})
 				.from(invitation)
 				.where(
-					and(eq(invitation.organizationId, organizationId), eq(invitation.status, 'pending'))
+					and(
+						eq(invitation.organizationId, organizationId),
+						eq(invitation.status, 'pending'),
+						gt(invitation.expiresAt, new Date())
+					)
 				);
 		},
 		async findInvitation(id) {

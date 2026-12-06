@@ -38,6 +38,15 @@ export function latestNotificationId(ports: NotificationPorts, actor: Actor): Pr
 	return ports.notifications.latestId(actor.id);
 }
 
+export async function inbox(
+	ports: NotificationPorts,
+	actor: Actor
+): Promise<{ notifications: Notification[]; latestId: number }> {
+	const latestId = await ports.notifications.latestId(actor.id);
+	const notifications = await ports.notifications.listInbox(actor.id, INBOX_LIMIT);
+	return { notifications, latestId: notifications[0]?.id ?? latestId };
+}
+
 export function notificationsSince(
 	ports: NotificationPorts,
 	actor: Actor,

@@ -1,7 +1,7 @@
 import type { AccountRepository } from '@template/core/accounts/ports';
-import { and, desc, eq, gt, inArray, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, ne } from 'drizzle-orm';
 import type { Db } from '../client';
-import { account, member, passkey, session, subscription, user } from '../schema';
+import { account, member, passkey, session, user } from '../schema';
 
 export function accountRepository(db: Db): AccountRepository {
 	return {
@@ -78,15 +78,12 @@ export function accountRepository(db: Db): AccountRepository {
 				.returning({ id: passkey.id });
 			return rows.length > 0;
 		},
-		ownedSubscriptions(userId) {
-			const owned = db
+		async ownedOrganizationIds(userId) {
+			const owned = await db
 				.select({ organizationId: member.organizationId })
 				.from(member)
 				.where(and(eq(member.userId, userId), eq(member.role, 'owner')));
-			return db
-				.select({ status: subscription.status, currentPeriodEnd: subscription.currentPeriodEnd })
-				.from(subscription)
-				.where(inArray(subscription.organizationId, owned));
+			return owned.map((row) => row.organizationId);
 		},
 		async deleteUser(userId) {
 			const rows = await db.delete(user).where(eq(user.id, userId)).returning({ id: user.id });

@@ -52,7 +52,7 @@ export function billingRepository(db: Db | Tx): BillingRepository {
 					set: values,
 					...(onlyIfNewer
 						? {
-								setWhere: sql`${subscription.creemSubscriptionId} <> ${values.creemSubscriptionId} or ${subscription.lastEventAt} <= ${values.lastEventAt.toISOString()}::timestamptz`
+								setWhere: sql`${subscription.lastEventAt} <= ${values.lastEventAt.toISOString()}::timestamptz`
 							}
 						: {})
 				});

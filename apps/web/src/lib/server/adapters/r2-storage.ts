@@ -24,21 +24,22 @@ export function r2Storage(bindings: R2Bindings): FileStore | null {
 		return `${base}/${key}`;
 	};
 
-	async function presign(key: string, method: 'GET' | 'PUT', expiresIn: number, type?: string) {
-		const url = new URL(objectUrl(key));
-		url.searchParams.set('X-Amz-Expires', String(expiresIn));
-		const headers: Record<string, string> = type ? { 'content-type': type } : {};
-		const signed = await aws.sign(new Request(url, { method, headers }), {
-			aws: { signQuery: true, ...(type ? { allHeaders: true } : {}) }
-		});
-		return signed.url;
-	}
-
 	return {
 		publicUrl: bindings.R2_PUBLIC_URL ? bindings.R2_PUBLIC_URL.replace(/\/+$/, '') : null,
-		presignUpload: (key, { contentType, expiresIn = 600 } = {}) =>
-			presign(key, 'PUT', expiresIn, contentType),
-		presignDownload: (key, { expiresIn = 3600 } = {}) => presign(key, 'GET', expiresIn),
+		async presignUpload(key, { contentType, contentLength, expiresIn = 600 } = {}) {
+			const url = new URL(objectUrl(key));
+			url.searchParams.set('X-Amz-Expires', String(expiresIn));
+			const headers: Record<string, string> = {};
+			if (contentType) headers['content-type'] = contentType;
+			// Signed content-length makes R2 reject a body whose size differs from the declared one.
+			if (contentLength != null) headers['content-length'] = String(contentLength);
+			const signed = await aws.sign(url.toString(), {
+				method: 'PUT',
+				headers,
+				aws: { signQuery: true, allHeaders: Object.keys(headers).length > 0 }
+			});
+			return signed.url;
+		},
 		async head(key) {
 			const res = await aws.fetch(new Request(objectUrl(key), { method: 'HEAD' }));
 			if (res.status === 404) return null;

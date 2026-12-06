@@ -5,6 +5,7 @@ import {
 	completeOnboarding,
 	confirmAvatarUpload,
 	eraseUserData,
+	ownsEntitledOrg,
 	replayErasures,
 	revokeSession,
 	uploadEnabled
@@ -14,7 +15,7 @@ import type { FileStore } from '@template/core/storage/ports';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { r2Storage } from './adapters/r2-storage';
-import { session, user } from './db/schema';
+import { member, organization, purchase, session, user } from './db/schema';
 import { buildPorts } from './ports';
 
 const { db, ports } = buildPorts(env);
@@ -34,7 +35,6 @@ function memoryStore(objects: Map<string, string>): FileStore {
 	return {
 		publicUrl: 'https://cdn.example.com',
 		presignUpload: (key) => Promise.resolve(`https://upload.test/${key}`),
-		presignDownload: (key) => Promise.resolve(`https://download.test/${key}`),
 		head: (key) => {
 			const body = objects.get(key);
 			return Promise.resolve(
@@ -92,13 +92,15 @@ describe('avatar upload', () => {
 		});
 	});
 
-	it('presigns an actor-scoped key with the content type bound when configured', async () => {
+	it('presigns an actor-scoped key with the content type and length bound when configured', async () => {
 		expect(uploadEnabled(configured)).toBe(true);
 		const { uploadUrl } = await avatarUploadTarget(configured, alice, png);
 
 		expect(uploadUrl).toContain(`acct123.r2.cloudflarestorage.com/bucket/avatars/${alice.id}`);
 		expect(uploadUrl).toContain('X-Amz-Signature=');
-		expect(new URL(uploadUrl).searchParams.get('X-Amz-SignedHeaders')).toContain('content-type');
+		const signed = new URL(uploadUrl).searchParams.get('X-Amz-SignedHeaders');
+		expect(signed).toContain('content-type');
+		expect(signed).toContain('content-length');
 	});
 
 	it('refuses a malformed request, a disallowed type or an oversized file before signing', async () => {
@@ -152,6 +154,14 @@ describe('erasure', () => {
 		expect(await load(bob.id)).toBeDefined();
 		expect(objects.has(`avatars/${bob.id}`)).toBe(true);
 	});
+
+	it('writes the tombstone even when the avatar delete fails', async () => {
+		const objects = new Map([[`avatars/${alice.id}`, 'a']]);
+		const files = { ...memoryStore(objects), delete: () => Promise.reject(new Error('r2 down')) };
+
+		await eraseUserData({ ...ports.accounts, files }, alice.id);
+		expect(objects.has(`erasures/${alice.id}.json`)).toBe(true);
+	});
 });
 
 describe('sessions', () => {
@@ -170,5 +180,33 @@ describe('sessions', () => {
 		await expect(
 			revokeSession(ports.accounts, bob, { id: 's-bob', currentSessionId: null })
 		).resolves.toBeUndefined();
+	});
+});
+
+describe('ownsEntitledOrg', () => {
+	it('counts a one-time (lifetime) purchase as entitled and ignores free owners', async () => {
+		const lifetime = {
+			...ports.accounts,
+			billing: { ...ports.accounts.billing, products: { lifetime: 'prod_life' } }
+		};
+		const organizationId = 'org-life';
+		await db
+			.insert(organization)
+			.values({ id: organizationId, name: 'Lifetime', slug: 'lifetime' });
+		await db
+			.insert(member)
+			.values({ id: crypto.randomUUID(), organizationId, userId: alice.id, role: 'owner' });
+		await db.insert(purchase).values({
+			id: crypto.randomUUID(),
+			organizationId,
+			creemOrderId: 'order_life',
+			creemCustomerId: 'cust_life',
+			creemProductId: 'prod_life',
+			status: 'paid',
+			purchasedAt: new Date()
+		});
+
+		expect(await ownsEntitledOrg(lifetime, alice)).toBe(true);
+		expect(await ownsEntitledOrg(lifetime, bob)).toBe(false);
 	});
 });

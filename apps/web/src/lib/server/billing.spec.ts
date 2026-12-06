@@ -1,6 +1,7 @@
 import { FREE_PLAN } from '@template/core/billing/domain';
 import {
 	cancelSubscription,
+	checkout,
 	getBillingOverview,
 	openBillingPortal,
 	planForOrg,
@@ -9,7 +10,8 @@ import {
 	syncSubscription
 } from '@template/core/billing/service';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { orgId, ports, seedBillingOrg } from '../../../tests/billing-fixtures';
+import { db, orgId, ports, seedBillingOrg } from '../../../tests/billing-fixtures';
+import { purchase, subscription } from './db/schema';
 
 const billing = ports.billing;
 let owner: string;
@@ -34,6 +36,50 @@ describe('entitlement', () => {
 		await expect(requireWithinLimit(billing, orgId, 'maxTodos', quota)).rejects.toMatchObject({
 			code: 'limit_reached'
 		});
+	});
+
+	it('resolves a purchase-only (lifetime) org onto its paid plan', async () => {
+		await db.insert(purchase).values({
+			id: crypto.randomUUID(),
+			organizationId: orgId,
+			creemOrderId: 'order_life',
+			creemCustomerId: 'cust_life',
+			creemProductId: 'prod_life',
+			status: 'paid',
+			purchasedAt: new Date()
+		});
+
+		expect((await planForOrg({ ...billing, products: {} }, orgId)).id).toBe('free');
+		expect((await planForOrg({ ...billing, products: { lifetime: 'prod_life' } }, orgId)).id).toBe(
+			'lifetime'
+		);
+	});
+});
+
+describe('checkout', () => {
+	it('refuses a second checkout when the org already has a paid plan', async () => {
+		await db.insert(subscription).values({
+			id: crypto.randomUUID(),
+			organizationId: orgId,
+			creemCustomerId: 'cust_1',
+			creemSubscriptionId: 'sub_current',
+			creemProductId: 'prod_pro',
+			status: 'active',
+			currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+			lastEventAt: new Date()
+		});
+
+		await expect(
+			checkout(
+				{ ...billing, products: { pro: 'prod_pro' } },
+				{ id: owner },
+				{
+					organizationId: orgId,
+					planId: 'pro',
+					successUrl: 'https://app.test/app/billing?checkout=success'
+				}
+			)
+		).rejects.toMatchObject({ code: 'conflict' });
 	});
 });
 

@@ -1,7 +1,7 @@
-import type { PurgeResult } from './domain';
+import type { PurgeCutoffs, PurgeResult } from './domain';
 
 export interface MaintenanceRepository {
-	purgeExpired(now: Date): Promise<PurgeResult>;
+	purgeExpired(cutoffs: PurgeCutoffs): Promise<PurgeResult>;
 }
 
 export interface MaintenancePorts {

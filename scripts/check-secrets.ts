@@ -13,6 +13,7 @@ const PATTERNS: [RegExp, string][] = [
 	[/creem_(?:live|test)_[A-Za-z0-9]{20,}/, 'Creem API key'],
 	[/xox[baprs]-[A-Za-z0-9-]{10,}/, 'Slack token'],
 	[/gh[pousr]_[A-Za-z0-9]{30,}/, 'GitHub token'],
+	[/[a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:[^\s@/]+@(?!localhost|127\.0\.0\.1)/, 'credential in a URL'],
 	[/"d"\s*:\s*"[A-Za-z0-9_-]{20,}"/, 'private JWK']
 ];
 const WRANGLER = 'apps/web/wrangler.jsonc';

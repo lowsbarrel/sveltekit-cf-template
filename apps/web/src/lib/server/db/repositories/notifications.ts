@@ -15,10 +15,22 @@ const NOTIFICATION = {
 	updatedAt: notification.updatedAt
 };
 
+// 1000 rows x 5 params stays far under Postgres' 65535-parameter cap.
+const INSERT_BATCH = 1000;
+
 export function notificationRepository(db: Db): NotificationRepository {
 	return {
-		insert(rows) {
-			return db.insert(notification).values(rows).returning(NOTIFICATION);
+		async insert(rows) {
+			const created = [];
+			for (let i = 0; i < rows.length; i += INSERT_BATCH) {
+				created.push(
+					...(await db
+						.insert(notification)
+						.values(rows.slice(i, i + INSERT_BATCH))
+						.returning(NOTIFICATION))
+				);
+			}
+			return created;
 		},
 		listInbox(userId, limit) {
 			return db

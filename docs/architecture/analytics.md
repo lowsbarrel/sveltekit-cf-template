@@ -1,12 +1,12 @@
 # Analytics (PostHog)
 
-Product analytics wired the privacy-first way: PostHog loads **only after the user consents**, nothing tracks until then, and the whole thing disables cleanly when no key is set. Server-side capture covers key business events regardless of client consent.
+Product analytics wired the privacy-first way: PostHog loads **only after the user consents**, nothing tracks until then, and the whole thing disables cleanly when no key is set. Server-side capture is gated the same way: it runs only when the request carries the granted consent cookie, so declining leaves the server silent too.
 
 ## What's wired
 
 - **Consent alert** - `#lib/components/ConsentBanner.svelte`, rendered from the root layout so it appears everywhere (including the prerendered marketing pages). It shows **only when PostHog is configured** and consent is undecided; Accept loads PostHog, Decline stores the choice and loads nothing. The choice lives in a first-party `sveltekit_cf_template_consent` cookie (`#lib/consent.ts`).
 - **Client** - `#lib/analytics.ts`. `posthog-js` is **dynamically imported** by `initAnalytics()`, so there is no script, no network call, and no cookie until consent is granted. `identifyUser` ties events to the signed-in user (called from `app/+layout.svelte`); `resetAnalytics` clears identity on sign-out; `captureEvent` sends custom events.
-- **Server** - the `Analytics` port (`packages/core/src/analytics/ports.ts`), implemented by `posthogAnalytics` in `apps/web/src/lib/server/adapters/analytics.ts`, posts first-party events straight to PostHog's capture API. Use cases call `ports.analytics.capture({ event, distinctId, properties })`; the adapter defers the request with `waitUntil` and swallows failures, so it never blocks or breaks a request. It's wired into checkout (`checkout_started`) and cancellation (`subscription_canceled`); add more the same way (signup, …).
+- **Server** - the `Analytics` port (`packages/core/src/analytics/ports.ts`), implemented by `posthogAnalytics` in `apps/web/src/lib/server/adapters/analytics.ts`, posts first-party events straight to PostHog's capture API. Use cases go through `captureIfConsented(ports.analytics, consent, event)` (`packages/core/src/analytics/service.ts`), which skips the capture unless the route adapter passes the consent boolean it reads from the `#lib/consent.ts` cookie - `granted` only, undecided and declined both skip capture. The adapter defers the request with `waitUntil` and swallows failures, so it never blocks or breaks a request. It's wired into checkout (`checkout_started`) and cancellation (`subscription_canceled`); add more the same way (signup, ...).
 
 Everything is a no-op when `PUBLIC_POSTHOG_KEY` is unset - the app, the banner, and the server capture all stand down, so the template runs with zero analytics out of the box.
 

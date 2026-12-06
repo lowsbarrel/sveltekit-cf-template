@@ -124,4 +124,25 @@ describe('organizations', () => {
 		expect(await getInvitationPreview(orgs, { invitationId: expired })).toBeNull();
 		expect(await getInvitationPreview(orgs, { invitationId: 'missing' })).toBeNull();
 	});
+
+	it('lists only unexpired pending invitations', async () => {
+		const invite = { organizationId, role: 'member', status: 'pending', inviterId: owner };
+		await db.insert(invitation).values([
+			{
+				...invite,
+				id: 'inv-live',
+				email: 'live@example.com',
+				expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000)
+			},
+			{
+				...invite,
+				id: 'inv-dead',
+				email: 'dead@example.com',
+				expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000)
+			}
+		]);
+
+		const { invites } = await listTeam(orgs, { id: owner }, { organizationId });
+		expect(invites.map((i) => i.id)).toEqual(['inv-live']);
+	});
 });

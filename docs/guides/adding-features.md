@@ -53,6 +53,7 @@ export interface Todo {
 
 ```ts
 import type { BillingPorts } from '../billing/ports';
+import type { OrganizationPorts } from '../organizations/ports';
 import type { Todo } from './domain';
 
 export interface TodoRepository {
@@ -60,11 +61,13 @@ export interface TodoRepository {
 	count(userId: string): Promise<number>;
 	add(userId: string, title: string): Promise<Todo>;
 	setDone(userId: string, id: number, done: boolean): Promise<Todo | null>;
+	lockedForUser<T>(userId: string, run: (tx: TodoRepository) => Promise<T>): Promise<T>;
 }
 
 export interface TodoPorts {
 	todos: TodoRepository;
 	billing: BillingPorts;
+	organizations: OrganizationPorts;
 }
 ```
 
@@ -99,6 +102,7 @@ import { AppError } from '@template/errors/app-error';
 import { parse } from '@template/errors/parse';
 import { requireWithinLimit } from '../billing/service';
 import type { Actor } from '../organizations/domain';
+import { requireMember } from '../organizations/service';
 import type { Todo } from './domain';
 import type { TodoPorts } from './ports';
 import { addTodoInput, setTodoDoneInput } from './validation';
@@ -109,13 +113,16 @@ export function listTodos(ports: TodoPorts, actor: Actor): Promise<Todo[]> {
 
 export async function addTodo(ports: TodoPorts, actor: Actor, input: unknown): Promise<Todo> {
 	const { organizationId, title } = parse(addTodoInput, input);
-	await requireWithinLimit(
-		ports.billing,
-		organizationId,
-		'maxTodos',
-		await ports.todos.count(actor.id)
-	);
-	return ports.todos.add(actor.id, title);
+	await requireMember(ports.organizations, actor, organizationId);
+	return ports.todos.lockedForUser(actor.id, async (todos) => {
+		await requireWithinLimit(
+			ports.billing,
+			organizationId,
+			'maxTodos',
+			await todos.count(actor.id)
+		);
+		return todos.add(actor.id, title);
+	});
 }
 
 export async function setTodoDone(ports: TodoPorts, actor: Actor, input: unknown): Promise<Todo> {
@@ -127,8 +134,9 @@ export async function setTodoDone(ports: TodoPorts, actor: Actor, input: unknown
 ```
 
 - Scope every query by the actor or org; someone else's row looks missing.
-- Metered resource: the `limit_reached` (402) check before the write; limits live
-  in `packages/core/src/billing/domain.ts` ([plans](../architecture/plans.md)).
+- Metered resource: the `limit_reached` (402) check before the write, with count, check
+  and insert under one advisory lock (`lockedForUser`) so concurrent requests cannot
+  overshoot; limits live in `packages/core/src/billing/domain.ts` ([plans](../architecture/plans.md)).
 - Independent port calls go through `Promise.all`.
 - Post-response work goes through a port backed by `waitUntil` (the `defer` port),
   never awaited inline.

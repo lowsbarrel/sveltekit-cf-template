@@ -7,16 +7,17 @@ import { captcha, haveIBeenPwned, magicLink, twoFactor } from 'better-auth/plugi
 import { createAccessControl } from 'better-auth/plugins/access';
 import { organization } from 'better-auth/plugins/organization';
 import { passkey } from '@better-auth/passkey';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, gt } from 'drizzle-orm';
+import * as m from '#lib/paraglide/messages.js';
 import { baseLocale, isLocale } from '#lib/paraglide/runtime.js';
 import { SITE } from '#lib/site.js';
 import { ROLE_GRANTS, STATEMENTS } from '@template/core/organizations/domain';
-import { FREE_PLAN, isEntitled, planForProductId } from '@template/core/billing/domain';
 import type { AccountPorts } from '@template/core/accounts/ports';
 import { eraseUserData, ownsEntitledOrg } from '@template/core/accounts/service';
+import type { BillingPorts } from '@template/core/billing/ports';
+import { planForOrg } from '@template/core/billing/service';
 import type { Mailer } from '@template/core/mailers/ports';
 import { authMethods } from '../auth-methods';
-import { creemProducts } from './creem';
 import type { Db } from '../db/client';
 import * as schema from '../db/schema';
 import type { RequestEvent } from '@sveltejs/kit';
@@ -38,7 +39,7 @@ const roles = {
 export function createAuth(
 	env: Env,
 	db: Db,
-	{ mailer, accounts }: { mailer: Mailer; accounts: AccountPorts },
+	{ mailer, accounts, billing }: { mailer: Mailer; accounts: AccountPorts; billing: BillingPorts },
 	ctx: AuthContext
 ) {
 	const { baseURL, waitUntil } = ctx;
@@ -47,6 +48,7 @@ export function createAuth(
 			'BETTER_AUTH_SECRET is not set - .dev.vars locally, `wrangler secret put` in production'
 		);
 	}
+
 	const methods = authMethods(env);
 
 	const localeFor = async (email: string): Promise<string | null> => {
@@ -213,6 +215,23 @@ export function createAuth(
 								log.warn('email_welcome_failed', { error });
 							});
 					}
+				},
+				update: {
+					before: (data) => {
+						const { image } = data;
+						const r2 = env.R2_PUBLIC_URL ?? '';
+						const allowed =
+							!image ||
+							(URL.canParse(image) &&
+								URL.canParse(r2) &&
+								new URL(image).origin === new URL(r2).origin);
+						if (allowed) return Promise.resolve({ data });
+						const sanitized = { ...data, image: undefined };
+						if (Object.values(sanitized).every((value) => value === undefined)) {
+							return Promise.reject(new APIError('BAD_REQUEST', { message: 'Invalid image URL' }));
+						}
+						return Promise.resolve({ data: sanitized });
+					}
 				}
 			},
 			session: {
@@ -246,7 +265,8 @@ export function createAuth(
 				organizationHooks: {
 					beforeCreateInvitation: async (data) => {
 						const orgId = data.invitation.organizationId;
-						const [members, pending, [sub]] = await Promise.all([
+						// ponytail: better-auth inserts the invitation after this hook, so concurrent invites can overshoot maxMembers by the number of simultaneous requests; upgrade = a DB constraint
+						const [[members], [pending], plan] = await Promise.all([
 							db
 								.select({ n: count() })
 								.from(schema.member)
@@ -257,23 +277,17 @@ export function createAuth(
 								.where(
 									and(
 										eq(schema.invitation.organizationId, orgId),
-										eq(schema.invitation.status, 'pending')
+										eq(schema.invitation.status, 'pending'),
+										gt(schema.invitation.expiresAt, new Date())
 									)
 								),
-							db
-								.select()
-								.from(schema.subscription)
-								.where(eq(schema.subscription.organizationId, orgId))
+							planForOrg(billing, orgId)
 						]);
-						const plan =
-							sub && isEntitled(sub)
-								? planForProductId(creemProducts(env), sub.creemProductId)
-								: FREE_PLAN;
 						const limit = plan.limits.maxMembers;
-						const used = (members[0]?.n ?? 0) + (pending[0]?.n ?? 0);
+						const used = (members?.n ?? 0) + (pending?.n ?? 0);
 						if (limit !== null && used >= limit) {
 							throw new APIError('FORBIDDEN', {
-								message: `Your plan allows ${limit} member${limit === 1 ? '' : 's'}. Upgrade to invite more.`
+								message: m.team_invite_limit_reached({ count: limit })
 							});
 						}
 					}

@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Fail if template placeholders were not replaced
         if: ${{ !github.event.repository.is_template }}
-        run: '! grep -rniE "sveltekit[-_ ]?cf[-_ ]?template|__HYPERDRIVE_ID__" package.json apps/web/wrangler.jsonc apps/web/src'
+        run: '! grep -rniE "sveltekit[-_ ]?cf[-_ ]?template|__[A-Z_]+_ID__" package.json apps/web/wrangler.jsonc apps/web/src'
       - uses: ./.github/actions/setup
       - run: bun run generate
       - run: bun run lint
@@ -163,7 +163,7 @@ jobs:
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: '0'
+          exit-code: '1'
 
   ci:
     if: ${{ always() }}

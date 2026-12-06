@@ -7,6 +7,7 @@ import {
 	syncSubscription
 } from '@template/core/billing/service';
 import { httpError } from '@template/errors/http';
+import { CONSENT_COOKIE, CONSENT_GRANTED } from '#lib/consent.js';
 import { actorFromLocals } from '#lib/server/actor.js';
 import { requireCtx } from '#lib/server/container.js';
 import { formAction } from '#lib/server/form-action.js';
@@ -34,7 +35,8 @@ export const actions: Actions = {
 			await checkout(ctx.billing, actor, {
 				organizationId: event.locals.session?.activeOrganizationId,
 				planId: form.get('plan'),
-				successUrl: `${event.url.origin}/app/billing?checkout=success`
+				successUrl: `${event.url.origin}/app/billing?checkout=success`,
+				analytics: event.cookies.get(CONSENT_COOKIE) === CONSENT_GRANTED
 			})
 		);
 	}),
@@ -48,7 +50,8 @@ export const actions: Actions = {
 	}),
 	cancel: formAction(async (ctx, { actor, event }) => {
 		await cancelSubscription(ctx.billing, actor, {
-			organizationId: event.locals.session?.activeOrganizationId
+			organizationId: event.locals.session?.activeOrganizationId,
+			analytics: event.cookies.get(CONSENT_COOKIE) === CONSENT_GRANTED
 		});
 		redirect(303, '/app/billing?canceled=1');
 	}),

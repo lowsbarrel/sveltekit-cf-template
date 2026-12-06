@@ -1,7 +1,7 @@
 import { AppError } from '@template/errors/app-error';
 import { log } from '@template/errors/log';
 import { parse } from '@template/errors/parse';
-import { isEntitled } from '../billing/domain';
+import { planForOrg } from '../billing/service';
 import type { Actor } from '../organizations/domain';
 import { assertUploadWithin } from '../storage/domain';
 import type { FileStore } from '../storage/ports';
@@ -40,6 +40,7 @@ export async function avatarUploadTarget(
 	assertUploadWithin(file, AVATAR_POLICY);
 	const uploadUrl = await files.presignUpload(avatarKey(actor.id), {
 		contentType: file.contentType,
+		contentLength: file.size,
 		expiresIn: 300
 	});
 	return { uploadUrl };
@@ -69,14 +70,18 @@ export async function confirmAvatarUpload(
 export async function eraseUserData(ports: AccountPorts, userId: string): Promise<void> {
 	if (!ports.files) return;
 	try {
-		await ports.files.delete(avatarKey(userId));
 		await ports.files.put(
 			erasureKey(userId),
 			JSON.stringify({ userId, erasedAt: new Date().toISOString() }),
 			{ contentType: 'application/json' }
 		);
 	} catch (e) {
-		log.error('erasure_r2_failed', { userId, error: e });
+		log.error('erasure_tombstone_failed', { userId, error: e });
+	}
+	try {
+		await ports.files.delete(avatarKey(userId));
+	} catch (e) {
+		log.error('erasure_avatar_failed', { userId, error: e });
 	}
 }
 
@@ -136,8 +141,9 @@ export async function revokeOtherSessions(
 }
 
 export async function ownsEntitledOrg(ports: AccountPorts, actor: Actor): Promise<boolean> {
-	const subscriptions = await ports.accounts.ownedSubscriptions(actor.id);
-	return subscriptions.some((subscription) => isEntitled(subscription));
+	const owned = await ports.accounts.ownedOrganizationIds(actor.id);
+	const plans = await Promise.all(owned.map((id) => planForOrg(ports.billing, id)));
+	return plans.some((plan) => plan.paid);
 }
 
 export const listUserPasskeys = (ports: AccountPorts, actor: Actor): Promise<UserPasskey[]> =>

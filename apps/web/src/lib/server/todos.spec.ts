@@ -1,8 +1,9 @@
 import { env } from 'cloudflare:workers';
+import { FREE_PLAN } from '@template/core/billing/domain';
 import type { Actor } from '@template/core/organizations/domain';
 import { addTodo, listTodos, setTodoDone } from '@template/core/todos/service';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { user } from './db/schema';
+import { member, organization, user } from './db/schema';
 import { buildPorts } from './ports';
 
 const { db, ports } = buildPorts(env);
@@ -18,6 +19,10 @@ beforeEach(async () => {
 		{ id: actor.id, name: 'Ada', email: 'ada@example.com' },
 		{ id: other.id, name: 'Grace', email: 'grace@example.com' }
 	]);
+	await db.insert(organization).values({ id: organizationId, name: 'Todos', slug: 'todos' });
+	await db
+		.insert(member)
+		.values({ id: crypto.randomUUID(), organizationId, userId: actor.id, role: 'owner' });
 });
 
 describe('todos service', () => {
@@ -45,10 +50,19 @@ describe('todos service', () => {
 		expect(updated.done).toBe(true);
 	});
 
-	it('stops adding once the free plan quota is used up', async () => {
-		const stub = { ...todos, todos: { ...todos.todos, count: () => Promise.resolve(10) } };
+	it('refuses an org the actor does not belong to', async () => {
+		await expect(addTodo(todos, other, { organizationId, title: 'Nope' })).rejects.toMatchObject({
+			code: 'forbidden'
+		});
+	});
+
+	it('enforces the free plan quota on the locked path', async () => {
+		const limit = Number(FREE_PLAN.limits.maxTodos);
+		for (let i = 0; i < limit; i++) {
+			await addTodo(todos, actor, { organizationId, title: `todo ${i}` });
+		}
 		await expect(
-			addTodo(stub, actor, { organizationId, title: 'One too many' })
+			addTodo(todos, actor, { organizationId, title: 'One too many' })
 		).rejects.toMatchObject({ code: 'limit_reached' });
 	});
 

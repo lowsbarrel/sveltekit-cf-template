@@ -81,7 +81,7 @@ Prima che la CI passi sulla tua copia vanno sostituiti due segnaposto:
 1. **`sveltekit-cf-template`**, il token di identità, ovunque compaia in `package.json`, `apps/web/wrangler.jsonc` e `apps/web/src/` (il nome del sito in `site.ts`, il cookie del consenso, i post di esempio del blog). La CI lo cerca senza distinguere maiuscole e minuscole.
 2. **`__HYPERDRIVE_ID__`** in `apps/web/wrangler.jsonc`, dopo aver creato la configurazione Hyperdrive.
 
-Le anteprime delle PR richiedono anche **`__PREVIEW_HYPERDRIVE_ID__`** nel blocco `previews` di `apps/web/wrangler.jsonc`, puntato a una configurazione Hyperdrive per le anteprime; la CI non controlla questo segnaposto.
+La CI fallisce finché resta un segnaposto `__..._ID__` in `package.json`, `apps/web/wrangler.jsonc` o `apps/web/src/`, quindi vale anche per **`__PREVIEW_HYPERDRIVE_ID__`** nel blocco `previews` (puntalo a una configurazione Hyperdrive per le anteprime) e per gli id `HYPERDRIVE_CACHED` / `KV` commentati: riempili o eliminali.
 
 La funzionalità `todos` è un esempio completo dell'architettura (schema, repository, caso d'uso limitato all'attore, pagina protetta). Copiane la forma, poi eliminala. Il resto è in [docs/guides/setup.md](docs/guides/setup.md).
 

@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Seo from '#lib/components/seo/Seo.svelte';
 	import Button from '@template/ui/components/ui/Button.svelte';
+	import { formatDate } from '#lib/blog.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -11,14 +12,6 @@
 	const visible = $derived(
 		selected ? data.posts.filter((post) => post.category === selected) : data.posts
 	);
-
-	function formatDate(iso: string) {
-		return new Date(iso).toLocaleDateString(undefined, {
-			year: 'numeric',
-			month: 'long',
-			day: 'numeric'
-		});
-	}
 </script>
 
 <Seo title={m.blog_title()} description={m.blog_meta_description()} />

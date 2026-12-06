@@ -1,19 +1,23 @@
 import type { MaintenanceRepository } from '@template/core/maintenance/ports';
 import { lt } from 'drizzle-orm';
 import type { Db } from '../client';
-import { session, verification } from '../schema';
+import { notification, session, verification, webhookEvent } from '../schema';
 
 export function maintenanceRepository(db: Db): MaintenanceRepository {
 	return {
-		async purgeExpired(now) {
-			const [sessions, verifications] = await Promise.all([
-				db.delete(session).where(lt(session.expiresAt, now)).returning({ id: session.id }),
-				db
-					.delete(verification)
-					.where(lt(verification.expiresAt, now))
-					.returning({ id: verification.id })
+		async purgeExpired({ now, notificationsBefore, webhookEventsBefore }) {
+			const [sessions, verifications, notifications, webhookEvents] = await Promise.all([
+				db.delete(session).where(lt(session.expiresAt, now)),
+				db.delete(verification).where(lt(verification.expiresAt, now)),
+				db.delete(notification).where(lt(notification.createdAt, notificationsBefore)),
+				db.delete(webhookEvent).where(lt(webhookEvent.receivedAt, webhookEventsBefore))
 			]);
-			return { sessions: sessions.length, verifications: verifications.length };
+			return {
+				sessions: sessions.count,
+				verifications: verifications.count,
+				notifications: notifications.count,
+				webhookEvents: webhookEvents.count
+			};
 		}
 	};
 }

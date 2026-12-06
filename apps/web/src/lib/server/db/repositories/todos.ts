@@ -1,13 +1,21 @@
 import type { TodoRepository } from '@template/core/todos/ports';
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { AppError } from '@template/errors/app-error';
 import type { Db } from '../client';
 import { todo } from '../schema';
 
 const TODO = { id: todo.id, title: todo.title, done: todo.done };
 
-export function todoRepository(db: Db): TodoRepository {
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+export function todoRepository(db: Db | Tx): TodoRepository {
 	return {
+		lockedForUser(userId, run) {
+			return db.transaction(async (tx) => {
+				await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId}))`);
+				return run(todoRepository(tx));
+			});
+		},
 		list(userId) {
 			return db.select(TODO).from(todo).where(eq(todo.userId, userId)).orderBy(desc(todo.id));
 		},

@@ -36,11 +36,14 @@ actor-scoped by the calling use case (`${actor.id}/...`), which is the
 authorization.
 
 **Size and type.** The caller passes a policy. `assertUploadWithin({ contentType, size }, { allowedTypes, maxBytes })`
-throws `invalid` before a URL is issued, and the content type is signed into the
-URL so R2 rejects a mismatched `Content-Type`. R2 has no presigned POST, so a
-presigned PUT cannot cap size at the edge; the authoritative gate is a signed
-`HEAD` after upload, re-checked against the same policy, deleting the object on a
-violation. The avatar flow is the reference ([accounts](../guides/accounts.md#avatars)).
+throws `invalid` before a URL is issued, and `presignUpload(key, { contentType, contentLength })`
+signs both the content type and the exact byte length into the URL, so R2 rejects a
+mismatched `Content-Type` or a body of a different length at the edge
+(`403/SignatureDoesNotMatch`). Browsers compute `Content-Length` from the body and
+cannot override it, so signing the declared size pins the upload to the validated
+length. The authoritative gate is still a signed `HEAD` after upload, re-checked
+against the same policy, deleting the object on a violation. The avatar flow is
+the reference ([accounts](../guides/accounts.md#avatars)).
 A per-plan cap lives in `packages/core/src/billing/domain.ts`, a fixed one like
 the avatar's in `packages/core/src/accounts/domain.ts`.
 
@@ -49,7 +52,8 @@ the avatar's in `packages/core/src/accounts/domain.ts`.
 - **Post-response work**: `waitUntil` from `cloudflare:workers`, wrapped in a port;
   never awaited inline.
 - **Cron**: `triggers.crons` drives `scheduled` in `apps/web/src/worker.ts`, which
-  calls the maintenance use case (purge expired sessions and verifications).
+  calls the maintenance use case (purge expired sessions and verifications,
+  notifications older than 90 days, webhook events older than 30 days).
   Locally: `bun run --filter @template/web preview`, then
   `curl 'http://localhost:8787/__scheduled?cron=0+3+*+*+*'`.
 - **Queues**: add the `queues` snippet and a `queue` handler next to `scheduled`:
@@ -73,7 +77,8 @@ the avatar's in `packages/core/src/accounts/domain.ts`.
   `apps/web/src/lib/server/workflows/example.ts` (load user, sleep a day,
   idempotent maintenance) is exported from `apps/web/src/worker.ts`; add the
   `workflows` snippet, then `env.EXAMPLE_WORKFLOW.create({ params })`. Each step
-  builds ports and calls a use case, and must be idempotent. On a schedule, start
+  builds ports, closes them in a `finally`, and calls a use case (the `worker.ts`
+  pattern); a step may run more than once, so it must be idempotent. On a schedule, start
   it from `scheduled` with a deterministic id
   (`` `nightly-${new Date(controller.scheduledTime).toISOString().slice(0, 10)}` ``)
   so cron retries cannot double-start. Worker Previews support Workflows.

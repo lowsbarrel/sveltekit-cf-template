@@ -65,6 +65,29 @@ describe('notifyOrg fan-out', () => {
 		expect(await listNotifications(notifications, bob)).toHaveLength(1);
 		expect(await listNotifications(notifications, outsider)).toHaveLength(0);
 	});
+
+	it('batches a fan-out larger than one insert', async () => {
+		const bulkOrg = 'org-bulk';
+		await db.insert(organization).values({ id: bulkOrg, name: 'Bulk', slug: 'bulk' });
+		const recipients = await seedUsers(
+			Array.from({ length: 1001 }, (_, i): [string, string] => ['M', `m${i}@example.com`])
+		);
+		await db.insert(member).values(
+			recipients.map((u) => ({
+				id: crypto.randomUUID(),
+				organizationId: bulkOrg,
+				userId: u.id,
+				role: 'member'
+			}))
+		);
+
+		const created = await notifyOrg(notifications, bulkOrg, {
+			bodyKey: 'notif_note_created',
+			params: {}
+		});
+
+		expect(created).toHaveLength(1001);
+	});
 });
 
 describe('read state and cursor', () => {

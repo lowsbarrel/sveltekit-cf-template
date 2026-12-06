@@ -1,6 +1,7 @@
 import { AppError } from '@template/errors/app-error';
 import { log } from '@template/errors/log';
 import { parse } from '@template/errors/parse';
+import { captureIfConsented } from '../analytics/service';
 import { can, type Actor } from '../organizations/domain';
 import { requirePermission } from '../organizations/service';
 import {
@@ -91,11 +92,14 @@ export async function getBillingOverview(ports: BillingPorts, actor: Actor, inpu
 }
 
 export async function checkout(ports: BillingPorts, actor: Actor, input: unknown): Promise<string> {
-	const { organizationId, planId, successUrl } = parse(checkoutInput, input);
+	const { organizationId, planId, successUrl, analytics } = parse(checkoutInput, input);
 	if (!planById(planId)?.paid) throw new AppError('invalid', 'Unknown plan');
 	const productId = ports.products[planId as PlanId];
 	if (!productId) throw new AppError('internal', `${planId} is not configured for sale`);
 	await requirePermission(ports.organizations, actor, organizationId, { billing: ['manage'] });
+	if ((await planForOrg(ports, organizationId)).paid) {
+		throw new AppError('conflict', 'This organization is already on a paid plan');
+	}
 
 	const email = await ports.billing.findUserEmail(actor.id);
 	if (!email) throw new AppError('not_found', 'User not found');
@@ -108,7 +112,7 @@ export async function checkout(ports: BillingPorts, actor: Actor, input: unknown
 		metadata: { organizationId, userId: actor.id }
 	});
 	log.info('billing_checkout_started', { orgId: organizationId, checkoutId: session.id });
-	ports.analytics.capture({
+	captureIfConsented(ports.analytics, analytics, {
 		event: 'checkout_started',
 		distinctId: actor.id,
 		properties: { orgId: organizationId, productId }
@@ -150,11 +154,11 @@ export async function cancelSubscription(
 	actor: Actor,
 	input: unknown
 ): Promise<void> {
-	const { organizationId, mode } = parse(cancelInput, input);
+	const { organizationId, mode, analytics } = parse(cancelInput, input);
 	const subscription = await managedSubscription(ports, actor, organizationId);
 	await ports.provider.cancelSubscription(subscription.creemSubscriptionId, mode);
 	log.info('billing_cancel_requested', { orgId: organizationId, mode });
-	ports.analytics.capture({
+	captureIfConsented(ports.analytics, analytics, {
 		event: 'subscription_canceled',
 		distinctId: actor.id,
 		properties: { orgId: organizationId, mode }
@@ -311,8 +315,11 @@ async function applySubscription(
 
 	const current = await tx.findSubscription(organizationId);
 	const sameSub = current?.creemSubscriptionId === snapshot.creemSubscriptionId;
-	// Same subscription: drop out-of-order events. Different one: only an entitled sub may replace it.
-	if (current && (sameSub ? current.lastEventAt >= eventAt : !ENTITLED_STATUSES[snapshot.status])) {
+	// Older than the current row is stale for any subscription; a different one must also be entitled.
+	if (
+		current &&
+		(current.lastEventAt >= eventAt || (!sameSub && !ENTITLED_STATUSES[snapshot.status]))
+	) {
 		log.info('billing_webhook_stale', tag);
 		return { status: 'stale' };
 	}

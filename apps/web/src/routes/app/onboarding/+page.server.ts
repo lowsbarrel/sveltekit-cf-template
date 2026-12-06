@@ -3,6 +3,7 @@ import { completeOnboarding, uploadEnabled } from '@template/core/accounts/servi
 import { checkoutIfOffered, getCatalog } from '@template/core/billing/service';
 import { requireCtx } from '#lib/server/container.js';
 import { httpError } from '@template/errors/http';
+import { CONSENT_COOKIE, CONSENT_GRANTED } from '#lib/consent.js';
 import { orgContext } from '@template/core/organizations/service';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -33,7 +34,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
-	finish: async ({ request, locals, url }) => {
+	finish: async ({ request, locals, url, cookies }) => {
 		const { actor, orgId } = context(locals);
 		const ctx = requireCtx(locals);
 		const planId = (await request.formData()).get('plan') ?? '';
@@ -44,7 +45,8 @@ export const actions: Actions = {
 			checkoutUrl = await checkoutIfOffered(ctx.billing, actor, {
 				organizationId: orgId,
 				planId,
-				successUrl: `${url.origin}/app/billing?checkout=success`
+				successUrl: `${url.origin}/app/billing?checkout=success`,
+				analytics: cookies.get(CONSENT_COOKIE) === CONSENT_GRANTED
 			});
 		} catch (e) {
 			return httpError(e);

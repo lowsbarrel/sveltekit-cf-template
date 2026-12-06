@@ -31,17 +31,19 @@ describe('r2Storage', () => {
 		expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain('content-type');
 	});
 
-	it('download and upload signatures differ (method is signed)', async () => {
-		const up = new URL((await files?.presignUpload('k', { expiresIn: 60 })) ?? '');
-		const down = new URL((await files?.presignDownload('k', { expiresIn: 60 })) ?? '');
-		expect(up.searchParams.get('X-Amz-Signature')).not.toBe(
-			down.searchParams.get('X-Amz-Signature')
+	it('binds the declared byte length into the signature when given', async () => {
+		const url = new URL(
+			(await files?.presignUpload('user-1/avatar.png', {
+				contentType: 'image/png',
+				contentLength: 2048
+			})) ?? ''
 		);
+		expect(url.searchParams.get('X-Amz-SignedHeaders')).toContain('content-length');
 	});
 
 	it('rejects keys that would escape the actor prefix', async () => {
 		for (const key of ['user-1/../user-2/secret.png', '../bucket/x', 'a/b?x=1', 'a#b', '/abs']) {
-			await expect(files?.presignDownload(key)).rejects.toMatchObject({ code: 'invalid' });
+			await expect(files?.presignUpload(key)).rejects.toMatchObject({ code: 'invalid' });
 		}
 	});
 

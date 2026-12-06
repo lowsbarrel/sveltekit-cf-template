@@ -77,7 +77,7 @@ export function buildPorts(bindings: Env, defer = logFailure): Composition {
 			},
 			flags: { flags: { resolve: rolloutFlags } },
 			maintenance: { maintenance: repos.maintenance },
-			accounts: { accounts: repos.accounts, files: r2Storage(bindings) },
+			accounts: { accounts: repos.accounts, files: r2Storage(bindings), billing },
 			newsletter: {
 				newsletter: repos.newsletter,
 				mailer,
@@ -87,7 +87,7 @@ export function buildPorts(bindings: Env, defer = logFailure): Composition {
 			},
 			analytics,
 			billing,
-			todos: { todos: repos.todos, billing }
+			todos: { todos: repos.todos, billing, organizations }
 		}
 	};
 }
