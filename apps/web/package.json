@@ -57,7 +57,7 @@
 		"ai": "^7.0.19",
 		"aws4fetch": "^1.0.20",
 		"better-auth": "^1.7.22",
-		"creem": "^1.5.3",
+		"creem": "^2.1.0",
 		"decimal.js": "^10.6.0",
 		"drizzle-orm": "^0.45.4",
 		"marked": "^18.0.5",
