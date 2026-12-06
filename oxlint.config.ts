@@ -119,7 +119,8 @@ export default defineConfig({
 		'**/paraglide/**',
 		'**/worker-configuration.d.ts',
 		'.agents/**',
-		'.claude/**'
+		'.claude/**',
+		'.semgrep/tests/**'
 	],
 	rules: {
 		...errors(ESLINT_RECOMMENDED),
