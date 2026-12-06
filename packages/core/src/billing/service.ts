@@ -95,7 +95,7 @@ export async function checkout(ports: BillingPorts, actor: Actor, input: unknown
 	const { organizationId, planId, successUrl, analytics } = parse(checkoutInput, input);
 	if (!planById(planId)?.paid) throw new AppError('invalid', 'Unknown plan');
 	const productId = ports.products[planId as PlanId];
-	if (!productId) throw new AppError('internal', `${planId} is not configured for sale`);
+	if (!productId) throw new AppError('invalid', `${planId} is not configured for sale`);
 	await requirePermission(ports.organizations, actor, organizationId, { billing: ['manage'] });
 	if ((await planForOrg(ports, organizationId)).paid) {
 		throw new AppError('conflict', 'This organization is already on a paid plan');
@@ -172,13 +172,7 @@ export async function syncSubscription(
 ): Promise<{ status: string }> {
 	const { organizationId } = parse(billingInput, input);
 	const current = await managedSubscription(ports, actor, organizationId);
-	let snapshot;
-	try {
-		snapshot = await ports.provider.fetchSubscription(current.creemSubscriptionId);
-	} catch (e) {
-		log.warn('billing_resync_failed', { orgId: organizationId, error: e });
-		throw new AppError('internal', 'Could not reach Creem to resync the subscription');
-	}
+	const snapshot = await ports.provider.fetchSubscription(current.creemSubscriptionId);
 	await ports.billing.saveSubscription({ ...snapshot, organizationId, lastEventAt: new Date() });
 	log.info('billing_resynced', { orgId: organizationId, status: snapshot.status });
 	return { status: snapshot.status };

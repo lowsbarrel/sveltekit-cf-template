@@ -187,6 +187,19 @@ describe('invite member limits', () => {
 	});
 });
 
+describe('change email', () => {
+	it('asks the current address to confirm, never mailing the new one', async () => {
+		const { headers } = await signInWithOrg('current@example.com');
+		emails = [];
+
+		await auth.api.changeEmail({ body: { newEmail: 'next@elsewhere.com' }, headers });
+
+		expect(emails).toEqual([
+			expect.objectContaining({ to: 'c***@example.com', subject: 'Confirm your new email' })
+		]);
+	});
+});
+
 describe('profile image guard', () => {
 	it('only stores an avatar URL from the configured R2 origin', async () => {
 		const { headers, userId } = await signInWithOrg('image@example.com');

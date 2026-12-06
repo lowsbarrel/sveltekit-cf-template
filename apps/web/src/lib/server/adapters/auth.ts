@@ -1,11 +1,11 @@
 import { log } from '@template/errors/log';
-import { betterAuth } from 'better-auth';
+import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { captcha, haveIBeenPwned, magicLink, twoFactor } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
-import { organization } from 'better-auth/plugins/organization';
+import { organization, type OrganizationOptions } from 'better-auth/plugins/organization';
 import { passkey } from '@better-auth/passkey';
 import { and, count, eq, gt } from 'drizzle-orm';
 import * as m from '#lib/paraglide/messages.js';
@@ -129,15 +129,7 @@ export function createAuth(
 			},
 			changeEmail: {
 				enabled: true,
-				sendChangeEmailVerification: async ({
-					user,
-					newEmail,
-					url
-				}: {
-					user: { email: string };
-					newEmail: string;
-					url: string;
-				}) => {
+				sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
 					await mailer.sendChangeEmail({
 						to: user.email,
 						newEmail,
@@ -148,13 +140,7 @@ export function createAuth(
 			},
 			deleteUser: {
 				enabled: true,
-				sendDeleteAccountVerification: async ({
-					user,
-					url
-				}: {
-					user: { email: string };
-					url: string;
-				}) => {
+				sendDeleteAccountVerification: async ({ user, url }) => {
 					await mailer.sendDeleteAccount({
 						to: user.email,
 						url,
@@ -292,7 +278,7 @@ export function createAuth(
 						}
 					}
 				}
-			}),
+			} satisfies OrganizationOptions),
 			magicLink({
 				expiresIn: 60 * 15,
 				sendMagicLink: async ({ email, url }) => {
@@ -310,7 +296,7 @@ export function createAuth(
 				: []),
 			sveltekitCookies((() => ctx.getRequestEvent?.()) as () => RequestEvent)
 		]
-	});
+	} satisfies BetterAuthOptions);
 }
 
 export type Auth = ReturnType<typeof createAuth>;

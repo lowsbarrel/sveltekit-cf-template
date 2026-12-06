@@ -32,6 +32,18 @@ async function pokeActiveOrg(email: string, orgId: string) {
 	}
 }
 
+async function joinAsMember(email: string) {
+	const sql = postgres(DB_URL, { max: 1 });
+	const orgId = `e2e-org-${Date.now()}`;
+	try {
+		await sql`INSERT INTO organization (id, name, slug) VALUES (${orgId}, 'Inviter', ${orgId})`;
+		await sql`INSERT INTO member (id, organization_id, user_id, role) VALUES (${orgId}, ${orgId}, (SELECT id FROM "user" WHERE email = ${email}), 'member')`;
+	} finally {
+		await sql.end();
+	}
+	await pokeActiveOrg(email, orgId);
+}
+
 async function signUp(page: Page, email: string) {
 	await page.goto('/signup');
 	await page.getByLabel('Name').fill('E2E');
@@ -47,6 +59,12 @@ async function signIn(page: Page, email: string, landing = /\/app$/) {
 	await page.getByLabel('Password').fill(PASSWORD);
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 	await expect(page).toHaveURL(landing);
+}
+
+async function finishOnboarding(page: Page) {
+	await expect(page.getByRole('heading', { name: /choose a plan/i })).toBeVisible();
+	await page.getByRole('button', { name: /go to dashboard/i }).click();
+	await expect(page).toHaveURL(/\/app$/);
 }
 
 test('health endpoint responds with security headers', async ({ request }) => {
@@ -140,9 +158,7 @@ test('sign up, onboard, create a todo, sign out', async ({ page }) => {
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
 	await expect(page.getByRole('heading', { name: /invite your team/i })).toBeVisible();
 	await page.getByRole('button', { name: /skip for now/i }).click();
-	await expect(page.getByRole('heading', { name: /choose a plan/i })).toBeVisible();
-	await page.getByRole('button', { name: /go to dashboard/i }).click();
-	await expect(page).toHaveURL(/\/app$/);
+	await finishOnboarding(page);
 
 	await page.goto('/app/onboarding');
 	await expect(page).toHaveURL(/\/app$/);
@@ -160,6 +176,25 @@ test('sign up, onboard, create a todo, sign out', async ({ page }) => {
 	await expect(page.getByText(email)).toBeVisible();
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await expect(page).toHaveURL(/\/$/);
+});
+
+test.describe(() => {
+	// Sign-up allows 3 per IP per minute; a distinct client IP keeps this 4th sign-up under it.
+	test.use({ extraHTTPHeaders: { 'cf-connecting-ip': '198.51.100.7' } });
+
+	test('a member of the active org onboards without renaming or inviting', async ({ page }) => {
+		const email = `e2e-member-${Date.now()}@example.com`;
+		await signUp(page, email);
+		await confirmEmail(email);
+		await signIn(page, email, /\/app\/onboarding$/);
+		await joinAsMember(email);
+		await page.reload();
+
+		await expect(page.getByText('Step 1 of 2')).toBeVisible();
+		await expect(page.getByRole('heading', { name: /set up your profile/i })).toBeVisible();
+		await page.getByRole('button', { name: 'Continue', exact: true }).click();
+		await finishOnboarding(page);
+	});
 });
 
 test('billing is org-scoped and the owner can reach it', async ({ page }) => {

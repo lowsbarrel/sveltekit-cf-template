@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { FREE_PLAN } from '@template/core/billing/domain';
 import {
 	cancelSubscription,
@@ -9,8 +10,9 @@ import {
 	requireWithinLimit,
 	syncSubscription
 } from '@template/core/billing/service';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, orgId, ports, seedBillingOrg } from '../../../tests/billing-fixtures';
+import { creemProvider } from './adapters/creem';
 import { purchase, subscription } from './db/schema';
 
 const billing = ports.billing;
@@ -57,6 +59,16 @@ describe('entitlement', () => {
 });
 
 describe('checkout', () => {
+	it('rejects a plan with no product id as a client error', async () => {
+		await expect(
+			checkout(
+				{ ...billing, products: {} },
+				{ id: owner },
+				{ organizationId: orgId, planId: 'pro', successUrl: 'https://app.test/app/billing' }
+			)
+		).rejects.toMatchObject({ code: 'invalid' });
+	});
+
 	it('refuses a second checkout when the org already has a paid plan', async () => {
 		await db.insert(subscription).values({
 			id: crypto.randomUUID(),
@@ -80,6 +92,46 @@ describe('checkout', () => {
 				}
 			)
 		).rejects.toMatchObject({ code: 'conflict' });
+	});
+});
+
+describe('provider failures', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	it('turns a Creem rejection into an unavailable AppError on every call', async () => {
+		vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+			Response.json({ message: 'Invalid API key' }, { status: 401 })
+		);
+		const failing = {
+			...billing,
+			products: { pro: 'prod_pro' },
+			provider: creemProvider({ ...env, CREEM_API_KEY: 'creem_test_invalid' })
+		};
+		const owned = { organizationId: orgId };
+		const unavailable = { code: 'unavailable', message: 'Could not reach Creem' };
+
+		await expect(
+			checkout(failing, { id: owner }, { ...owned, planId: 'pro', successUrl: 'https://app.test' })
+		).rejects.toMatchObject(unavailable);
+
+		await db.insert(subscription).values({
+			id: crypto.randomUUID(),
+			organizationId: orgId,
+			creemCustomerId: 'cust_1',
+			creemSubscriptionId: 'sub_1',
+			creemProductId: 'prod_pro',
+			status: 'active',
+			lastEventAt: new Date()
+		});
+		await expect(openBillingPortal(failing, { id: owner }, owned)).rejects.toMatchObject(
+			unavailable
+		);
+		await expect(cancelSubscription(failing, { id: owner }, owned)).rejects.toMatchObject(
+			unavailable
+		);
+		await expect(syncSubscription(failing, { id: owner }, owned)).rejects.toMatchObject(
+			unavailable
+		);
 	});
 });
 
