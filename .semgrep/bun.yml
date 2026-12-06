@@ -1,0 +1,75 @@
+rules:
+  - id: bun-spawn-shell-injection
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      $SPAWN runs a shell ($SH $C) on a script that is not a string literal, so a value built into it can
+      inject shell commands. Pass the program and each argument as its own array element instead.
+    patterns:
+      - pattern-either:
+          - pattern: $SPAWN([$SH, $C, $SCRIPT, ...], ...)
+          - pattern: '$SPAWN({cmd: [$SH, $C, $SCRIPT, ...], ...}, ...)'
+      - pattern-not: $SPAWN([$SH, $C, "...", ...], ...)
+      - pattern-not: '$SPAWN({cmd: [$SH, $C, "...", ...], ...}, ...)'
+      - metavariable-regex:
+          metavariable: $SPAWN
+          regex: ^(Bun\.)?spawn(Sync)?$
+      - metavariable-regex:
+          metavariable: $SH
+          regex: ^['"](/(usr/)?bin/)?(ba|da|z|k|a)?sh['"]$
+      - metavariable-regex:
+          metavariable: $C
+          regex: ^['"]-[a-z]*c[a-z]*['"]$
+  - id: bun-spawn-shell
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      $SPAWN runs a shell ($SH $C). The script is a literal today; prefer running the program directly so a
+      later edit cannot interpolate input into it.
+    patterns:
+      - pattern-either:
+          - pattern: $SPAWN([$SH, $C, "...", ...], ...)
+          - pattern: '$SPAWN({cmd: [$SH, $C, "...", ...], ...}, ...)'
+      - metavariable-regex:
+          metavariable: $SPAWN
+          regex: ^(Bun\.)?spawn(Sync)?$
+      - metavariable-regex:
+          metavariable: $SH
+          regex: ^['"](/(usr/)?bin/)?(ba|da|z|k|a)?sh['"]$
+      - metavariable-regex:
+          metavariable: $C
+          regex: ^['"]-[a-z]*c[a-z]*['"]$
+  - id: bun-spawn-command-string
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: >-
+      $SPAWN gets a command built from a string (template, concatenation or split), so input can change the
+      program or add arguments. Build the argument array from fixed elements and pass each value as one element.
+    patterns:
+      - pattern-either:
+          - pattern: $SPAWN(`...`.split(...), ...)
+          - pattern: $SPAWN(($A + $B).split(...), ...)
+          - pattern: $SPAWN([`...`, ...], ...)
+          - pattern: $SPAWN([$A + $B, ...], ...)
+          - pattern: '$SPAWN({cmd: `...`.split(...), ...}, ...)'
+          - pattern: '$SPAWN({cmd: ($A + $B).split(...), ...}, ...)'
+          - pattern: '$SPAWN({cmd: [`...`, ...], ...}, ...)'
+          - pattern: '$SPAWN({cmd: [$A + $B, ...], ...}, ...)'
+      - pattern-not: $SPAWN(["...", ...], ...)
+      - pattern-not: '$SPAWN({cmd: ["...", ...], ...}, ...)'
+      - metavariable-regex:
+          metavariable: $SPAWN
+          regex: ^(Bun\.)?spawn(Sync)?$
+  - id: bun-shell-raw
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      `{ raw: ... }` in a Bun shell template skips Bun's escaping, so a value that is not a string literal can
+      inject shell syntax. Interpolate the value directly (Bun escapes it) or pass it as its own argument.
+    patterns:
+      - pattern-inside: $TAG`...`
+      - pattern: '{raw: $X}'
+      - pattern-not: '{raw: "..."}'
+      - metavariable-regex:
+          metavariable: $TAG
+          regex: ^(Bun\.)?\$$

@@ -4,6 +4,7 @@
 		"config": [".dependency-cruiser.ts"]
 	},
 	"includeEntryExports": true,
+	"ignore": [".semgrep/tests/**"],
 	"workspaces": {
 		".": {
 			"entry": ["scripts/**/*.ts"]

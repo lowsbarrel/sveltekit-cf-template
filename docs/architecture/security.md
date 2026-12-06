@@ -33,8 +33,23 @@ Business quotas ("5 reports/day on Pro") are none of these - they're service log
 ## Secrets and supply chain
 
 - `.dev.vars` gitignored and never deployed; `bunx --bun wrangler secret put` in production. Secrets are never hardcoded, never committed, never placed in `wrangler.jsonc`.
-- `bunfig.toml`: `minimumReleaseAge = 604800` (new releases wait a week before bun will resolve them - the unit is _seconds_, not pnpm's minutes; the Cloudflare toolchain is listed in `minimumReleaseAgeExcludes` because it ships near-daily with exact-pinned binaries, and trusting it is equivalent to trusting the platform). Lifecycle scripts are default-deny; `trustedDependencies` in `package.json` is the explicit allow-list (esbuild, workerd, sharp).
+- `bunfig.toml`: `minimumReleaseAge = 604800` (new releases wait a week before bun will resolve them - the unit is _seconds_, not pnpm's minutes; the Cloudflare toolchain is listed in `minimumReleaseAgeExcludes` because it ships near-daily with exact-pinned binaries, and trusting it is equivalent to trusting the platform). Lifecycle scripts are default-deny; `trustedDependencies` in `package.json` is the explicit allow-list (esbuild, workerd).
 - **Weaker than the pnpm setup this replaced, on purpose - know what you gave up.** Two controls have no bun equivalent and were dropped moving off pnpm: `blockExoticSubdeps` (transitive deps could only come from the registry, no git/tarball) and `trustPolicy: no-downgrade` (reject a dependency whose publisher silently loses provenance). Bun's age gate is also softer - it is bypassed for a version already pinned in `bun.lock` ([oven-sh/bun#30525](https://github.com/oven-sh/bun/issues/30525)). To get the dropped controls back, wire a bun Security Scanner (`[install] security.scanner` in `bunfig.toml`, e.g. Socket) or move installs back to pnpm.
 - Bun is pinned in `mise.toml` and `packageManager` (`bun@1.4.4`); there is no integrity hash on the toolchain itself, so CI installs it through a SHA-pinned action.
 - GitHub Actions pinned to SHAs; Dependabot updates actions and the `bun` ecosystem weekly with a 7-day cooldown.
 - Lockfile (`bun.lock`) committed; CI installs with `bun install --frozen-lockfile`.
+
+## Static analysis
+
+`.github/workflows/semgrep.yml` runs on every pull request, every push to `main` and weekly. It runs the `semgrep/semgrep` image (pinned by digest) with the registry rule packs `p/javascript`, `p/typescript`, `p/nodejs`, `p/github-actions` and `p/secrets`, plus our own rules in `.semgrep/`, metrics off. ERROR findings fail the `semgrep` check, which the branch ruleset requires next to `ci`; WARNING and INFO findings stay in the SARIF (a workflow artifact, uploaded to code scanning only when the `CODE_SCANNING` repository variable is `true`, since that needs GitHub Advanced Security on a private repository). A verified false positive gets a `nosemgrep: <rule id>` comment on the line above, naming the rule and the reason; never a bare `nosemgrep`. The packs are fetched at each run, so new rules show up on the weekly run.
+
+No registry pack knows Bun's APIs, so `.semgrep/bun.yml` covers them: `bun-spawn-shell-injection` (ERROR: `Bun.spawn`/`Bun.spawnSync`, or `spawn` imported from `bun`, running `sh`/`bash` `-c` on a script that is not a string literal), `bun-shell-raw` (ERROR: `{ raw: ... }` with a non-literal value in a `` $`...` `` or `` Bun.$`...` `` template, which skips Bun's escaping), `bun-spawn-shell` (WARNING: the same shell with a literal script) and `bun-spawn-command-string` (WARNING: a command array whose program comes from a template or concatenation, or a command string split into one). The workflow first runs `semgrep --test` on `.semgrep/tests/bun.ts`, whose `ruleid:`/`ok:` comments pin what each rule must and must not match; `tests/` is in Semgrep's default ignore list, so the scan itself skips that file, and oxlint and knip ignore it too. Change a rule together with its test cases.
+
+To run it locally, with Docker:
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.182.1 semgrep --metrics=off --test --config .semgrep/bun.yml .semgrep/tests/bun.ts
+docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.182.1 semgrep scan --metrics=off --config p/javascript --config p/typescript --config p/nodejs --config p/github-actions --config p/secrets --config .semgrep/
+```
+
+Licences: the Semgrep Community Edition engine is LGPL-2.1; the registry rules are under the [Semgrep Rules License v1.0](https://semgrep.dev/legal/rules-license), which allows use for your own internal business purposes and forbids redistributing the rules or offering them to others as a service. They run only in CI here.
