@@ -14,7 +14,7 @@
 		"preview": "bun run build && BUN_OPTIONS=--preload=./scripts/miniflare-fetch.ts bunx --bun wrangler dev --test-scheduled",
 		"cf-typegen": "BUN_OPTIONS=--preload=./scripts/miniflare-fetch.ts bunx --bun wrangler types ./src/worker-configuration.d.ts",
 		"i18n:compile": "bun scripts/i18n-compile.ts",
-		"typecheck": "bun scripts/ensure-dev-vars.ts && bun run cf-typegen && bun run i18n:compile && bunx --bun svelte-kit sync && bunx --bun svelte-check --tsconfig ./tsconfig.json --fail-on-warnings $SVELTE_CHECK_FLAGS",
+		"typecheck": "bun scripts/ensure-dev-vars.ts && bun run cf-typegen && bun run i18n:compile && bunx --bun svelte-kit sync && bunx --bun svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"test": "bun scripts/ensure-dev-vars.ts && bun run i18n:compile && bunx --bun vitest run",
 		"test:e2e": "bunx --bun playwright test",
 		"test:smoke": "bunx --bun playwright test --config=playwright.smoke.config.ts",
