@@ -3,9 +3,11 @@
 		"svelte.svelte-vscode",
 		"bradlc.vscode-tailwindcss",
 		"vitest.explorer",
-		"esbenp.prettier-vscode",
-		"dbaeumer.vscode-eslint",
+		"oxc.oxc-vscode",
 		"github.vscode-github-actions",
-		"redhat.vscode-yaml"
+		"redhat.vscode-yaml",
+		"ms-azuretools.vscode-containers",
+		"oven.bun-vscode",
+		"emeraldwalk.RunOnSave"
 	]
 }

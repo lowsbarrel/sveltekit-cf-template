@@ -5,10 +5,9 @@ description: All-in-one first-run setup for a SaaS built on this template. Inter
 
 # Set up the project
 
-The project lives in `app/` - read and edit project files there (paths like
-`src/lib/site.ts`, `package.json`, `wrangler.jsonc`, `messages/` are relative to `app/`),
-and run every command (`bun ...`) from `app/`. Root-level files (`.github/`, `docs/`,
-`.mcp.json`) stay at the repo root.
+This is a Bun workspace: the app is `apps/web` (`@template/web`), features live in
+`packages/core`, UI in `packages/ui`. Paths below are repo-relative and every command
+(`bun run ...`) runs from the repo root.
 
 Turn this template into the user's product AND get them ready to launch it. Assume the user
 may not be a developer: use plain language, explain _why_ each step exists, and never make
@@ -17,16 +16,23 @@ generate the checklist** - and confirm before applying edits.
 
 ## Phase 0 - Orient
 
-Read `src/lib/site.ts`, `package.json` (`name`), `$lib/plans.ts`, and the commented seams in
-`wrangler.jsonc` so you show current values as defaults and don't re-ask what's set.
-`name: "sveltekit-cf-template"` in `wrangler.jsonc` means it's still a fresh template. Tell the user, briefly, what you're
-about to do and that most of the accounts below have a free tier.
+Get the project running first, so later edits can be checked: `mise install` (pins Bun),
+`bun install` (all workspaces + lefthook hooks), `bun run db:up` (Postgres via Docker),
+`bun run generate` (`.dev.vars`, Worker types, Paraglide), `bun run db:migrate`
+([docs/guides/local-development.md](../../../docs/guides/local-development.md)).
+
+Read `apps/web/src/lib/site.ts`, the root `package.json` (`name`),
+`packages/core/src/billing/domain.ts` (`PLANS`) and `apps/web/wrangler.jsonc` so you show
+current values as defaults and don't re-ask what's set. `"name": "sveltekit-cf-template"`
+in `apps/web/wrangler.jsonc` means it's still a fresh template. Tell the user, briefly, what
+you're about to do and that most of the accounts below have a free tier.
 
 If the user is in Claude Code, recommend installing the Cloudflare skills plugin now
 (`/plugin marketplace add cloudflare/skills`, then `/plugin install cloudflare@cloudflare`)
 so you have first-party Workers/bindings guidance for the rest of setup - the MCP servers in
 `.mcp.json` load automatically. When the user is charging money, also point them at Creem's
-skills plugin and CLI. Both are in [docs/setup.md](../../../docs/setup.md#prerequisites).
+skills plugin and CLI. Both are in
+[docs/guides/setup.md](../../../docs/guides/setup.md#5-agent-tooling).
 
 ## Phase 1 - Ask
 
@@ -48,25 +54,27 @@ recommend a default - don't stall.
 ## Phase 2 - Apply to the codebase
 
 Make the edits for the chosen answers (follow AGENTS.md "one home per concept" - edit the
-one home, never duplicate), then run `bun run i18n:compile` / `bun run cf-typegen` where noted and
-keep `bun run lint && bun run check` green.
+one home, never duplicate), run `bun run generate` after touching `apps/web/wrangler.jsonc`
+or `apps/web/messages/en.json`, and keep `bun run lint && bun run typecheck` green.
+[docs/guides/setup.md](../../../docs/guides/setup.md#2-replace-the-template-identity) lists
+every identity placeholder.
 
-| Answer                                  | Edit                                                                                                                                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Product / worker name                   | `package.json` + `wrangler.jsonc` `name`; `src/lib/site.ts` `name`                                                                                                                          |
-| Description / domain                    | `src/lib/site.ts` `description` / `url`                                                                                                                                                     |
-| Favicon                                 | prompt the user to replace `src/lib/assets/favicon.svg` (template placeholder; SVG preferred, any square image works - the root layout imports it)                                          |
-| Billing tiers, prices, limits, trials   | drive the **`add-plan`** skill (`$lib/plans.ts` + `plan-display.ts` + `messages` + `planProductId`)                                                                                         |
-| Email / uploads / jobs / workflows / AI | uncomment the matching block in `wrangler.jsonc`, then `bun run cf-typegen` ([docs/cloudflare.md](../../../docs/cloudflare.md))                                                             |
-| Bot captcha (Turnstile)                 | set the `TURNSTILE_SITE_KEY` var in `wrangler.jsonc`; the `TURNSTILE_SECRET_KEY` secret goes in the checklist ([docs/auth.md](../../../docs/auth.md#hardening-captcha--breached-passwords)) |
-| Analytics                               | set `PUBLIC_POSTHOG_KEY` in the wrangler `vars` block; it's already wired ([docs/analytics.md](../../../docs/analytics.md))                                                                 |
+| Answer                                  | Edit                                                                                                                                                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product / worker name                   | root `package.json` `name`; `apps/web/wrangler.jsonc` `name`; `apps/web/src/lib/site.ts` `name`; the consent cookie name in `apps/web/src/lib/consent.ts`; any `sveltekit-cf-template` left in blog content |
+| Description / domain                    | `apps/web/src/lib/site.ts` `description` / `url`                                                                                                                                                           |
+| Favicon                                 | prompt the user to replace `apps/web/src/lib/assets/favicon.svg` (template placeholder; SVG preferred, any square image works - the root layout imports it)                                                |
+| Billing tiers, prices, limits, trials   | drive the **`add-plan`** skill (`packages/core/src/billing/domain.ts` + `apps/web/src/lib/plan-display.ts` + `apps/web/messages/en.json` + `creemProducts` in `apps/web/src/lib/server/adapters/creem.ts`) |
+| Email / uploads / jobs / workflows / AI | add the matching snippet to `apps/web/wrangler.jsonc`, then `bun run generate` ([docs/architecture/cloudflare.md](../../../docs/architecture/cloudflare.md#binding-snippets))                              |
+| Bot captcha (Turnstile)                 | set the `TURNSTILE_SITE_KEY` var in `apps/web/wrangler.jsonc`; the `TURNSTILE_SECRET_KEY` secret goes in the checklist ([auth](../../../docs/architecture/auth.md#hardening-captcha-and-breached-passwords)) |
+| Analytics                               | set `PUBLIC_POSTHOG_KEY` in a `vars` block in `apps/web/wrangler.jsonc` (none ships; add one); it's already wired ([docs/architecture/analytics.md](../../../docs/architecture/analytics.md))                |
 
 Also replace `@lowsbarrel` in `.github/CODEOWNERS` with the repo's GitHub owner or team
-(derive it from `gh api user -q .login` / `gh repo view`, or ask) - the `sveltekit-cf-template` placeholder
-check doesn't scan `.github/`. Feature flags ship ready (`$lib/flags.ts`,
-[docs/flags.md](../../../docs/flags.md)); tell the user to delete the `example_flag`
-reference the same way they delete `todos`. Everything else new - SHA versioning, the update
-toast, rollback scripts - is always-on and needs no setup.
+(derive it from `gh api user -q .login` / `gh repo view`, or ask). Feature flags ship ready
+(`packages/core/src/flags/domain.ts`,
+[docs/architecture/flags.md](../../../docs/architecture/flags.md)); tell the user to delete
+the `example_flag` reference the same way they delete `todos`. Everything else - SHA
+versioning, the update toast, rollback scripts - is always-on and needs no setup.
 
 Do NOT create cloud resources or set secrets yourself - those go in the checklist for the
 user to run. Do offer to run `sh .github/repo-setup.sh` for them (merge hygiene + branch
@@ -97,5 +105,6 @@ Write a personalized **`SETUP-CHECKLIST.md`** at the repo root from
 [references/checklist-template.md](references/checklist-template.md): the user's real values
 substituted (worker name, domain, each paid tier → its Creem product and `CREEM_PRODUCT_*`
 var), only the sections for what they enabled, and every account/secret/command spelled out.
-Then summarize the top must-do steps and point them at [docs/setup.md](../../../docs/setup.md)
-to run locally and [docs/deploy.md](../../../docs/deploy.md) to go live.
+Then summarize the top must-do steps and point them at
+[docs/guides/setup.md](../../../docs/guides/setup.md) to run locally and
+[docs/guides/deploy.md](../../../docs/guides/deploy.md) to go live.

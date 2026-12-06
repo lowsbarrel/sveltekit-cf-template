@@ -1,0 +1,9 @@
+{
+	"extends": "./tsconfig.base.json",
+	"compilerOptions": {
+		"lib": ["es2024", "dom"],
+		"types": ["bun"]
+	},
+	"include": ["*.ts", ".*.ts", "scripts", "packages/*/src"],
+	"exclude": ["packages/ui"]
+}

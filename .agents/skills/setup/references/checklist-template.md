@@ -12,8 +12,9 @@ sections and renumber.
 # Setup checklist - <PRODUCT>
 
 One-time steps to take this from a local clone to production. Check them off, then delete
-this file. Full deploy flow: [docs/deploy.md](docs/deploy.md). Commands run from `app/`
-unless a step names a root-level file (`.github/...`).
+this file. Full deploy flow: [docs/guides/deploy.md](docs/guides/deploy.md). `bun run`
+commands run from the repo root; `wrangler` means `bunx --bun wrangler` run in `apps/web/`.
+Binding snippets live in [docs/architecture/cloudflare.md](docs/architecture/cloudflare.md#binding-snippets).
 
 ## 1. Accounts & CLIs
 
@@ -29,7 +30,7 @@ unless a step names a root-level file (`.github/...`).
 ## 3. Hyperdrive
 
 - [ ] `wrangler hyperdrive create <WORKER>-db --connection-string="$DATABASE_URL" --caching-disabled`
-- [ ] Put the returned id into `wrangler.jsonc` in place of `__HYPERDRIVE_ID__`
+- [ ] Put the returned id into `apps/web/wrangler.jsonc` in place of `__HYPERDRIVE_ID__`
 
 ## 4. Core secret
 
@@ -49,7 +50,7 @@ unless a step names a root-level file (`.github/...`).
 [[#captcha]]
 
 - [ ] Cloudflare dashboard → **Turnstile** → create a widget for your domain
-- [ ] Set `TURNSTILE_SITE_KEY` (the site key) in the `vars` block of `wrangler.jsonc`
+- [ ] Set `TURNSTILE_SITE_KEY` (the site key) in a `vars` block in `apps/web/wrangler.jsonc` (add the block if missing)
 - [ ] `wrangler secret put TURNSTILE_SECRET_KEY` (the secret key) - set **both**, or captcha stays off
       [[/captcha]]
 
@@ -58,7 +59,7 @@ unless a step names a root-level file (`.github/...`).
 [[#email]]
 
 - [ ] Cloudflare dashboard → Email → Email Routing / Email Service → **verify your sender domain** (DNS records)
-- [ ] Uncomment the `send_email` block in `wrangler.jsonc`, set `EMAIL_FROM`, run `bun run cf-typegen`
+- [ ] Add the `send_email` binding snippet to `apps/web/wrangler.jsonc`, set the `EMAIL_FROM` var, run `bun run generate`
       [[/email]][[^email]]
 - Email is not wired to a provider: verification / magic-link / reset messages only log. For
   local testing, set `EMAIL_DEBUG=true` in `.dev.vars`. **Note:** without email, password
@@ -75,26 +76,26 @@ unless a step names a root-level file (`.github/...`).
       [[#tiers]]
   - [ ] **<TIER_NAME>** - <PRICE>/mo[[#trial]], <TRIAL_DAYS>-day free trial (set the trial on the product)[[/trial]] → its id goes in the `CREEM_PRODUCT_<VAR>` var
         [[/tiers]]
-- [ ] Set those product ids in the `vars` block of `wrangler.jsonc` (`CREEM_PRODUCT_*`)
+- [ ] Set those product ids in a `vars` block in `apps/web/wrangler.jsonc` (`CREEM_PRODUCT_*`)
 - [ ] `wrangler secret put CREEM_API_KEY` and `wrangler secret put CREEM_WEBHOOK_SECRET`
 - [ ] Point a Creem webhook at `https://<DOMAIN>/api/webhooks/creem`
 - [ ] Cloudflare: disable **Bot Fight Mode** (or add a skip rule for `/api/webhooks/creem`) - it challenges webhook deliveries
       [[/billing]][[^billing]]
-- No billing configured. (Delete `$lib/server/billing`, `src/routes/app/billing`, and the
-  pricing page if you want it gone entirely.)
+- No billing configured: leave the `CREEM_*` vars and secrets unset; every organization
+  stays on the free plan.
   [[/billing]]
 
 ## 8. Other capabilities
 
 [[#r2]]
 
-- [ ] R2 uploads: `wrangler r2 bucket create <bucket>`; create an R2 API token; `wrangler secret put R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`; set `R2_ACCOUNT_ID` / `R2_BUCKET` vars; `bun run cf-typegen`
+- [ ] R2 uploads: `wrangler r2 bucket create <bucket>`; create an R2 API token; `wrangler secret put R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`; set `R2_ACCOUNT_ID` / `R2_BUCKET` vars; `bun run generate`
       [[/r2]][[#queues]]
-- [ ] Queues: `wrangler queues create <name>`; uncomment the `queues` block; add the `queue` handler to `src/worker.ts` (snippet in docs/cloudflare.md); `bun run cf-typegen`
+- [ ] Queues: `wrangler queues create <name>`; add the `queues` snippet; add the `queue` handler to `apps/web/src/worker.ts`; `bun run generate`
       [[/queues]][[#workflows]]
-- [ ] Workflows: uncomment the `workflows` block; re-export the class from `src/worker.ts`; `bun run cf-typegen`
+- [ ] Workflows: add the `workflows` snippet; re-export the class from `apps/web/src/worker.ts`; `bun run generate`
       [[/workflows]][[#ai]]
-- [ ] Workers AI: uncomment the `ai` binding; `bun run cf-typegen` (needs Cloudflare auth even locally)
+- [ ] Workers AI: add the `ai` snippet; `bun run generate` (needs Cloudflare auth even locally)
       [[/ai]]
 
 ## 9. CI secrets (GitHub Actions)
@@ -110,7 +111,7 @@ unless a step names a root-level file (`.github/...`).
 - [ ] First deploy: `bun run deploy` (creates the Worker)
 - [ ] Push to `main` - CI migrates and deploys from here on
       [[#domain]]
-- [ ] Custom domain: uncomment `routes` in `wrangler.jsonc` (`"pattern": "<DOMAIN>", "custom_domain": true`) and confirm `url` in `src/lib/site.ts` is `https://<DOMAIN>`
+- [ ] Custom domain: add `routes` to `apps/web/wrangler.jsonc` (`"pattern": "<DOMAIN>", "custom_domain": true`) and confirm `url` in `apps/web/src/lib/site.ts` is `https://<DOMAIN>`
       [[/domain]]
 
 ---

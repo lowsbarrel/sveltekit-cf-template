@@ -1,0 +1,38 @@
+[install]
+hoistPattern = ["*", "!typescript"]
+minimumReleaseAge = 604800
+minimumReleaseAgeExcludes = [
+	"wrangler",
+	"workerd",
+	"miniflare",
+	"@cloudflare/workers-utils",
+	"@cloudflare/vitest-plugin",
+	"@cloudflare/kv-asset-handler",
+	"@cloudflare/unenv-preset",
+	"@cloudflare/workers-types",
+	"@cloudflare/workerd-darwin-64",
+	"@cloudflare/workerd-darwin-arm64",
+	"@cloudflare/workerd-linux-64",
+	"@cloudflare/workerd-linux-arm64",
+	"@cloudflare/workerd-windows-64"
+]
+
+[fmt]
+useTabs = true
+singleQuote = true
+trailingComma = "none"
+printWidth = 100
+ignorePatterns = [
+	".agents/",
+	".claude/",
+	"bun.lock",
+	"apps/web/drizzle/",
+	"**/static/",
+	"**/paraglide/",
+	"**/project.inlang/*",
+	"!**/project.inlang/settings.json"
+]
+
+[fmt.sortTailwindcss]
+stylesheet = "./packages/ui/src/app.css"
+functions = ["cn"]

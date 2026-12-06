@@ -1,0 +1,50 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: fmt
+      run: bun fmt --staged
+    - name: oxlint
+      glob: '*.{js,ts,svelte}'
+      run: bunx oxlint {staged_files}
+    - name: svelte
+      glob: '*.svelte'
+      run: bun scripts/check-svelte.ts {staged_files}
+    - name: secrets
+      run: bun run check:secrets
+    - name: i18n
+      glob: '*.{json,svelte,ts}'
+      run: bun scripts/check-invariants.ts i18n
+    - name: design
+      run: bun scripts/check-invariants.ts design
+    - name: catalog
+      run: bun scripts/check-invariants.ts catalog
+
+commit-msg:
+  jobs:
+    - name: conventional-commits
+      run: |
+        subject="$(head -n1 {1})"
+        case "$subject" in Merge\ *|fixup!\ *|squash!\ *) exit 0 ;; esac
+        echo "$subject" | grep -qE '^(feat|fix|docs|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9./-]+\))?!?: .+' \
+          || { echo "not Conventional Commits: $subject"; exit 1; }
+        [ "${#subject}" -le 72 ] || { echo "subject over 72 characters"; exit 1; }
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: typecheck-then-test
+      group:
+        piped: true
+        jobs:
+          - name: typecheck
+            run: SVELTE_CHECK_FLAGS=--incremental bun run typecheck
+          - name: test
+            run: bunx --bun vitest run --changed "$(git rev-parse -q --verify '@{upstream}' || echo origin/HEAD)" --passWithNoTests
+    - name: invariants
+      run: bun run check:invariants
+    - name: deps
+      run: bun run check:deps
+    - name: unused
+      run: bun run check:unused
+    - name: dupes
+      run: bun run check:dupes

@@ -20,9 +20,9 @@
 			"type": "http",
 			"url": "https://mcp.context7.com/mcp/oauth"
 		},
-		"neon": {
+		"mobbin": {
 			"type": "http",
-			"url": "https://mcp.neon.tech/mcp"
+			"url": "https://api.mobbin.com/mcp"
 		}
 	}
 }

@@ -1,0 +1,36 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"dependency-cruiser": {
+		"config": [".dependency-cruiser.ts"]
+	},
+	"includeEntryExports": true,
+	"workspaces": {
+		".": {
+			"entry": ["scripts/**/*.ts"]
+		},
+		"apps/web": {
+			"entry": [
+				"src/env.ts",
+				"tests/worker-stub.ts",
+				"smoke/**/*.ts",
+				"e2e/**/*.ts",
+				"scripts/**/*.ts"
+			],
+			"includeEntryExports": false,
+			"ignoreDependencies": [
+				"@inlang/plugin-message-format",
+				"ai",
+				"workers-ai-provider",
+				"decimal.js"
+			],
+			"ignoreFiles": ["src/lib/components/ai/AiDisclosure.svelte", "src/lib/server/db/types.ts"]
+		}
+	},
+	"ignoreIssues": {
+		"packages/ui/src/components/ui/**": ["exports", "types"],
+		"apps/web/src/worker.ts": ["unresolved"],
+		"apps/web/src/lib/analytics.ts": ["exports"],
+		"packages/core/src/flags/ports.ts": ["types"],
+		"apps/*/tsconfig.json": ["unlisted"]
+	}
+}

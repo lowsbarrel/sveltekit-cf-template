@@ -17,7 +17,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
       - name: PR title follows Conventional Commits
@@ -42,11 +42,42 @@ jobs:
           done < <(git log --format=%s "$BASE".."$HEAD")
           exit "$bad"
 
-  test:
+  static:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Fail if template placeholders were not replaced
+        if: ${{ !github.event.repository.is_template }}
+        run: '! grep -rniE "sveltekit[-_ ]?cf[-_ ]?template|__HYPERDRIVE_ID__" package.json apps/web/wrangler.jsonc apps/web/src'
+      - uses: ./.github/actions/setup
+      - run: bun run generate
+      - run: bun run lint
+      - run: bun run check:invariants
+      - run: bun run check:secrets
+      - run: bun run check:deps
+      - run: bun run check:unused
+      - run: bun run check:dupes
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+      - run: bun run generate
+      - run: bun run typecheck
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+      - run: bun run generate
+      - run: bunx --bun vitest run --project node --project browser
+
+  web:
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:17-alpine
@@ -61,82 +92,89 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-      - name: Fail if template placeholders were not replaced
-        if: ${{ !github.event.repository.is_template }}
-        run: '! grep -rniE "sveltekit[-_ ]?cf[-_ ]?template|__HYPERDRIVE_ID__" package.json wrangler.jsonc src'
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
-        with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: app/package.json
-      - run: bun install --frozen-lockfile
-      - run: bun run check:invariants
-      - run: bun run check:secrets
-      - run: bun run lint
-      - run: bun run check
-      - run: bunx playwright install chromium --with-deps
-      - run: bun run test
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+      - run: bun run generate
+      - run: bun run db:migrate
+      - run: bunx --bun vitest run --project workers
+
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+      - run: bun run generate
+        working-directory: .
       - run: bun run build
       - name: Bundle size guardrail
         run: |
-          bunx wrangler deploy --dry-run --outdir dist-check
+          bunx --bun wrangler deploy --dry-run --outdir dist-check
           SIZE=$(cat dist-check/*.js | gzip -c | wc -c | tr -d ' ')
           echo "worker bundle gzipped: ${SIZE} bytes"
           [ "$SIZE" -lt 2000000 ] || { echo "bundle over 2 MB gzipped - check what you imported"; exit 1; }
-      - run: bun run test:e2e
 
-  portability:
+  e2e:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: app/package.json
-      - run: bun install --frozen-lockfile
-      - run: ADAPTER=node bun run build
-      - name: Boot and smoke test
-        run: |
-          PORT=3000 node build/index.js &
-          for i in $(seq 1 30); do
-            curl -sf http://localhost:3000/api/health && exit 0
-            sleep 0.5
-          done
-          echo "Node build did not answer" >&2
-          exit 1
+          playwright: 'true'
+      - run: bun run generate
+      - run: bun run test:e2e
 
   audit:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          bun-version-file: app/package.json
+          bun-version-file: package.json
       - run: >-
           bun audit --prod --audit-level=high
           --ignore GHSA-r28c-9q8g-f849
           --ignore GHSA-28wg-ghj8-5hjv
           --ignore GHSA-2v37-7h3g-55p8
 
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
+
   ci:
     if: ${{ always() }}
-    needs: [conventions, test, portability, audit]
+    needs: [conventions, static, typecheck, unit, web, build, e2e, audit, trivy]
     runs-on: ubuntu-latest
     steps:
       - name: All required jobs succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          for r in "${{ needs.conventions.result }}" "${{ needs.test.result }}" \
-                   "${{ needs.portability.result }}" "${{ needs.audit.result }}"; do
+          for r in $RESULTS; do
             case "$r" in
               success | skipped) ;;
               *) echo "required job did not succeed: $r"; exit 1 ;;
@@ -146,23 +184,19 @@ jobs:
 
   preview:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !github.event.repository.is_template
-    needs: [test, portability]
+    needs: [ci]
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: app
+        working-directory: apps/web
     permissions:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
-        with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: app/package.json
-      - run: bun install --frozen-lockfile
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+      - run: bun run generate
+        working-directory: .
       - run: bun run build
       - name: Deploy per-branch preview
         id: preview
@@ -170,7 +204,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          out=$(bunx wrangler preview --name "pr-${{ github.event.number }}" --json)
+          out=$(bunx --bun wrangler preview --name "pr-${{ github.event.number }}" --json)
           echo "$out"
           echo "url=$(echo "$out" | jq -er '.preview_urls[0] // .preview.urls[0] // .url // empty')" >> "$GITHUB_OUTPUT"
       - name: Comment preview URL
@@ -183,22 +217,14 @@ jobs:
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.is_template
-    needs: [test, portability]
+    needs: [ci]
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
     outputs:
       url: ${{ steps.deploy.outputs.deployment-url }}
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
-        with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: app/package.json
-      - run: bun install --frozen-lockfile
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
+      - run: bun run generate
       - run: bun run build
       - run: bun run db:migrate
         env:
@@ -208,40 +234,20 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: app
+          workingDirectory: apps/web
+          packageManager: bun
           command: deploy
 
   smoke:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.repository.is_template
     needs: [deploy]
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: app/package.json
-      - run: bun install --frozen-lockfile
-      - run: bunx playwright install chromium --with-deps
+          playwright: 'true'
       - name: Smoke test the live deployment
         env:
           TEST_PAGE_URL: ${{ vars.PRODUCTION_URL || needs.deploy.outputs.url }}
-        run: bun run test:smoke
-
-  trivy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
-      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,secret,misconfig
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: '0'
+        run: bun run --filter @template/web test:smoke

@@ -1,35 +1,51 @@
 {
 	"version": "2.0.0",
-	"options": {
-		"cwd": "${workspaceFolder}/app"
-	},
 	"tasks": [
 		{
-			"label": "bun: dev",
+			"label": "db: up",
 			"type": "shell",
-			"command": "bun run dev",
-			"isBackground": true,
+			"command": "bun run db:up",
 			"problemMatcher": []
 		},
 		{
-			"label": "bun: build",
+			"label": "dev: web",
 			"type": "shell",
-			"command": "bun run build",
-			"group": { "kind": "build", "isDefault": true },
-			"problemMatcher": []
+			"command": "bun run dev",
+			"problemMatcher": [],
+			"isBackground": true,
+			"options": {
+				"cwd": "${workspaceFolder}/apps/web"
+			}
+		},
+		{
+			"label": "preview: web (Workers runtime)",
+			"type": "shell",
+			"command": "bun run preview",
+			"problemMatcher": [],
+			"isBackground": true,
+			"options": {
+				"cwd": "${workspaceFolder}/apps/web"
+			}
+		},
+		{
+			"label": "bun: typecheck",
+			"type": "shell",
+			"command": "bun run typecheck",
+			"problemMatcher": [],
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			}
 		},
 		{
 			"label": "bun: test",
 			"type": "shell",
 			"command": "bun run test",
-			"group": { "kind": "test", "isDefault": true },
-			"problemMatcher": []
-		},
-		{
-			"label": "bun: check",
-			"type": "shell",
-			"command": "bun run check",
-			"problemMatcher": []
+			"problemMatcher": [],
+			"group": {
+				"kind": "test",
+				"isDefault": true
+			}
 		},
 		{
 			"label": "bun: lint",
@@ -44,19 +60,18 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "bun: preview (Workers runtime)",
-			"type": "shell",
-			"command": "bun run preview",
-			"isBackground": true,
-			"problemMatcher": []
-		},
-		{
 			"label": "gate: pre-commit",
 			"type": "shell",
-			"command": "sh .githooks/pre-commit",
-			"options": { "cwd": "${workspaceFolder}" },
-			"group": "test",
-			"problemMatcher": []
+			"command": "bunx lefthook run pre-commit --all-files",
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "gate: pre-push",
+			"type": "shell",
+			"command": "bunx lefthook run pre-push",
+			"problemMatcher": [],
+			"group": "test"
 		}
 	]
 }
