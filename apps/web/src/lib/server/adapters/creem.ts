@@ -2,6 +2,7 @@ import { Creem } from 'creem';
 import { constructWebhookEvent } from 'creem/webhooks';
 import { z } from 'zod';
 import { AppError } from '@template/errors/app-error';
+import { log } from '@template/errors/log';
 import type {
 	BillingEvent,
 	ProductCatalog,
@@ -27,6 +28,13 @@ export function creemProducts(bindings: CreemBindings): ProductCatalog {
 	};
 }
 
+function reach<T>(request: Promise<T>): Promise<T> {
+	return request.catch((error: unknown) => {
+		log.warn('creem_request_failed', { error });
+		throw new AppError('unavailable', 'Could not reach Creem');
+	});
+}
+
 export function creemProvider(bindings: CreemBindings): BillingProvider {
 	const client = () => {
 		if (!bindings.CREEM_API_KEY) throw new AppError('internal', 'CREEM_API_KEY is not set');
@@ -39,27 +47,33 @@ export function creemProvider(bindings: CreemBindings): BillingProvider {
 		configured: Boolean(bindings.CREEM_API_KEY),
 		webhookConfigured: Boolean(bindings.CREEM_WEBHOOK_SECRET),
 		async createCheckout(request) {
-			const checkout = await client().checkouts.create({
-				productId: request.productId,
-				successUrl: request.successUrl,
-				requestId: request.requestId,
-				customer: { email: request.email },
-				metadata: request.metadata
-			});
+			const checkout = await reach(
+				client().checkouts.create({
+					productId: request.productId,
+					successUrl: request.successUrl,
+					requestId: request.requestId,
+					customer: { email: request.email },
+					metadata: request.metadata
+				})
+			);
 			if (!checkout.checkoutUrl) {
 				throw new AppError('internal', 'Creem returned a checkout with no URL');
 			}
 			return { id: checkout.id, url: checkout.checkoutUrl };
 		},
 		async portalUrl(creemCustomerId) {
-			const links = await client().customers.generateBillingLinks({ customerId: creemCustomerId });
+			const links = await reach(
+				client().customers.generateBillingLinks({ customerId: creemCustomerId })
+			);
 			return links.customerPortalLink;
 		},
 		async cancelSubscription(creemSubscriptionId, mode) {
-			await client().subscriptions.cancel(creemSubscriptionId, { mode, onExecute: 'cancel' });
+			await reach(
+				client().subscriptions.cancel(creemSubscriptionId, { mode, onExecute: 'cancel' })
+			);
 		},
 		async fetchSubscription(creemSubscriptionId) {
-			const s = await client().subscriptions.get(creemSubscriptionId);
+			const s = await reach(client().subscriptions.get(creemSubscriptionId));
 			return {
 				creemSubscriptionId: s.id,
 				creemCustomerId: typeof s.customer === 'string' ? s.customer : s.customer.id,

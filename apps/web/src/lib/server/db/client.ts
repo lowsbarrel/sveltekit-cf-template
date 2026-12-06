@@ -5,7 +5,10 @@ import * as schema from './schema';
 export type Db = PostgresJsDatabase<typeof schema> & { $client: Sql };
 
 function createDb(connectionString: string): Db {
-	return drizzle(postgres(connectionString, { max: 5, fetch_types: false }), { schema });
+	// Per-request clients are never end()ed under vite dev; idle sockets must close themselves.
+	return drizzle(postgres(connectionString, { max: 5, fetch_types: false, idle_timeout: 1 }), {
+		schema
+	});
 }
 
 export interface Databases {

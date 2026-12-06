@@ -9,14 +9,23 @@
 	import Label from '@template/ui/components/ui/Label.svelte';
 	import Progress from '@template/ui/components/ui/Progress.svelte';
 	import { planName } from '#lib/plan-display.js';
+	import { can } from '@template/core/organizations/domain';
 	import { SITE } from '#lib/site.js';
 	import * as m from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const total = 4;
-	let step = $state(0);
+	const steps = $derived(
+		can(data.org.role, { organization: ['update'] })
+			? (['workspace', 'profile', 'invite', 'plan'] as const)
+			: (['profile', 'plan'] as const)
+	);
+	const offers = $derived(
+		data.plans.length > 0 && data.billingConfigured && can(data.org.role, { billing: ['manage'] })
+	);
+	let index = $state(0);
+	const step = $derived(steps[index]);
 	let busy = $state(false);
 	let error = $state('');
 
@@ -45,7 +54,7 @@
 			error = res.error.message ?? m.error_generic();
 			return;
 		}
-		step = 1;
+		index++;
 	}
 
 	async function saveProfile() {
@@ -62,7 +71,7 @@
 			error = res.error.message ?? m.error_generic();
 			return;
 		}
-		step = 2;
+		index++;
 	}
 
 	async function sendInvite() {
@@ -89,12 +98,18 @@
 
 <main class="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-6 p-6">
 	<div class="space-y-2">
-		<p class="text-sm font-medium text-link">{m.onboarding_step({ n: step + 1, total })}</p>
-		<Progress value={step + 1} max={total} label={m.onboarding_step({ n: step + 1, total })} />
+		<p class="text-sm font-medium text-link">
+			{m.onboarding_step({ n: index + 1, total: steps.length })}
+		</p>
+		<Progress
+			value={index + 1}
+			max={steps.length}
+			label={m.onboarding_step({ n: index + 1, total: steps.length })}
+		/>
 	</div>
 
 	<div class="space-y-6 rounded-xl border border-border bg-card p-6 shadow-sm">
-		{#if step === 0}
+		{#if step === 'workspace'}
 			<div class="space-y-1">
 				<h1 class="text-xl font-semibold">{m.onboarding_workspace_title()}</h1>
 				<p class="text-sm text-muted-foreground">{m.onboarding_workspace_tagline()}</p>
@@ -113,7 +128,7 @@
 					{m.onboarding_next()}
 				</Button>
 			</div>
-		{:else if step === 1}
+		{:else if step === 'profile'}
 			<div class="space-y-1">
 				<h1 class="text-xl font-semibold">{m.onboarding_profile_title()}</h1>
 				<p class="text-sm text-muted-foreground">{m.onboarding_profile_tagline()}</p>
@@ -127,14 +142,16 @@
 				<p role="alert" class="text-sm text-destructive">{error}</p>
 			{/if}
 			<div class="flex justify-between">
-				<Button type="button" variant="ghost" onclick={() => (step = 0)}>
-					{m.onboarding_back()}
-				</Button>
-				<Button type="button" onclick={saveProfile} disabled={busy}>
+				{#if index > 0}
+					<Button type="button" variant="ghost" onclick={() => index--}>
+						{m.onboarding_back()}
+					</Button>
+				{/if}
+				<Button type="button" class="ml-auto" onclick={saveProfile} disabled={busy}>
 					{m.onboarding_next()}
 				</Button>
 			</div>
-		{:else if step === 2}
+		{:else if step === 'invite'}
 			<div class="space-y-1">
 				<h1 class="text-xl font-semibold">{m.onboarding_invite_title()}</h1>
 				<p class="text-sm text-muted-foreground">{m.onboarding_invite_tagline()}</p>
@@ -176,10 +193,10 @@
 				</ul>
 			{/if}
 			<div class="flex justify-between">
-				<Button type="button" variant="ghost" onclick={() => (step = 1)}>
+				<Button type="button" variant="ghost" onclick={() => index--}>
 					{m.onboarding_back()}
 				</Button>
-				<Button type="button" onclick={() => (step = 3)}>
+				<Button type="button" onclick={() => index++}>
 					{invited.length > 0 ? m.onboarding_next() : m.onboarding_skip()}
 				</Button>
 			</div>
@@ -188,7 +205,7 @@
 				<h1 class="text-xl font-semibold">{m.onboarding_plan_title()}</h1>
 				<p class="text-sm text-muted-foreground">{m.onboarding_plan_tagline()}</p>
 			</div>
-			{#if data.plans.length > 0 && data.billingConfigured}
+			{#if offers}
 				<div class="space-y-4">
 					{#each data.plans as plan (plan.id)}
 						<PlanCard {plan}>
@@ -205,14 +222,12 @@
 				</div>
 			{/if}
 			<div class="flex justify-between">
-				<Button type="button" variant="ghost" onclick={() => (step = 2)}>
+				<Button type="button" variant="ghost" onclick={() => index--}>
 					{m.onboarding_back()}
 				</Button>
 				<form method="POST" action="?/finish">
 					<Button type="submit" variant="outline">
-						{data.plans.length > 0 && data.billingConfigured
-							? m.onboarding_plan_free()
-							: m.onboarding_finish()}
+						{offers ? m.onboarding_plan_free() : m.onboarding_finish()}
 					</Button>
 				</form>
 			</div>

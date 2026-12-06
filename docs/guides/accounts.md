@@ -57,7 +57,7 @@ Leaving your active org, or being removed from it, is handled by active-org repa
 
 ## Onboarding
 
-First-run wizard at `/app/onboarding`: name your workspace, set profile + avatar, invite teammates, choose a plan. It's gated by `user.onboardedAt` (a server-only field - the `(main)` layout redirects here while it's null). The final step marks onboarding complete and, if a paid plan was chosen, hands off to Creem checkout; `completeOnboarding` runs first either way so the `/app` gate won't bounce the user back after checkout.
+First-run wizard at `/app/onboarding`: name your workspace, set profile + avatar, invite teammates, choose a plan. A user without `organization:update` on the active org (a member who joined by invitation) only gets profile then finish, with no plan cards unless they hold `billing:manage`. It's gated by `user.onboardedAt` (a server-only field - the `(main)` layout redirects here while it's null). The final step marks onboarding complete and, if a paid plan was chosen, hands off to Creem checkout; `completeOnboarding` runs first either way so the `/app` gate won't bounce the user back after checkout.
 
 ## Account deletion
 
