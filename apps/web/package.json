@@ -61,7 +61,7 @@
 		"decimal.js": "^10.6.0",
 		"drizzle-orm": "^0.45.4",
 		"marked": "^18.0.5",
-		"postgres": "^3.4.9",
+		"postgres": "^4.1.1",
 		"posthog-js": "^1.398.0",
 		"qrcode": "^1.5.4",
 		"workers-ai-provider": "^4.0.0",
