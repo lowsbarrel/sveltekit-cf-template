@@ -26,6 +26,8 @@ ignorePatterns = [
 	".agents/",
 	".claude/",
 	"bun.lock",
+	"README.md",
+	"README-IT.md",
 	"apps/web/drizzle/",
 	"**/static/",
 	"**/paraglide/",

@@ -1,6 +1,3 @@
-<img width="2400" height="1350" alt="The template's pricing page in dark mode, shown in a tilted browser window" src="media/hero.jpg" />
-
-<br />
 <p align="center">
     <h1>sveltekit-cf-template</h1>
     <b>A production-ready SaaS template for SvelteKit on Cloudflare Workers. Auth, organizations, billing, email and tests are already done right; an AI coding agent builds the rest in the right place.</b>
@@ -89,12 +86,12 @@ The `todos` feature is a worked example of the architecture (schema, repository,
 
 The skills live in `.agents/skills/` and follow the Agent Skills format. In agents that support slash commands, type `/` and the name:
 
-| Skill              | What it does                                                                                                                                                                                                                            |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup`            | Interviews you about the product, applies your answers to the codebase, and writes a personal checklist of the accounts to create, the paid plans you actually need (most start free) and the commands to run                           |
-| `add-feature`      | Builds a feature end to end: database model, service with authorization, rate limits, validation, UI, translated strings and tests, placed where the architecture expects. It asks you about real product decisions instead of guessing |
-| `add-plan`         | Adds or changes pricing tiers, limits, trials and entitlement rules; the pricing page and in-app upgrades follow                                                                                                                        |
-| `upgrade-template` | Pulls later template improvements into your project and resolves the conflicts by the rules in [docs/guides/upgrading.md](docs/guides/upgrading.md)                                                                                     |
+|Skill|What it does|
+|---|---|
+|`setup`|Interviews you about the product, applies your answers to the codebase, and writes a personal checklist of the accounts to create, the paid plans you actually need (most start free) and the commands to run|
+|`add-feature`|Builds a feature end to end: database model, service with authorization, rate limits, validation, UI, translated strings and tests, placed where the architecture expects. It asks you about real product decisions instead of guessing|
+|`add-plan`|Adds or changes pricing tiers, limits, trials and entitlement rules; the pricing page and in-app upgrades follow|
+|`upgrade-template`|Pulls later template improvements into your project and resolves the conflicts by the rules in [docs/guides/upgrading.md](docs/guides/upgrading.md)|
 
 Git hooks from `lefthook.yml` keep it honest: pre-commit formats and lints the staged files in seconds, commit-msg enforces Conventional Commits, and pre-push runs `typecheck`, the affected tests and the invariant, dependency, dead-code and duplicate checks, so whatever the agent adds stays consistent with everything already here.
 
@@ -102,18 +99,18 @@ Git hooks from `lefthook.yml` keep it honest: pre-commit formats and lints the s
 
 Run these from the repository root.
 
-| Command                                               | Action                                                                   |
-| ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| `bun run dev`                                         | Vite dev server with hot reload                                          |
-| `bun run test`                                        | Generate, migrate, then run the node, workerd and Chromium test projects |
-| `bun run test:e2e`                                    | Playwright against `wrangler dev`                                        |
-| `bun run typecheck`                                   | `bun check` plus `svelte-check` in each Svelte package                   |
-| `bun run lint` / `bun run format`                     | `bun fmt`, oxlint and the Svelte template rules                          |
-| `bun run check:invariants`                            | The repository rules in `scripts/rules.ts`                               |
-| `bun run check:deps` / `check:unused` / `check:dupes` | dependency-cruiser and sherif, knip, jscpd                               |
-| `bun run db:generate`                                 | Create a migration from schema changes                                   |
-| `bun run db:migrate`                                  | Apply migrations (local, or `DATABASE_URL`)                              |
-| `bun run deploy:rollback`                             | Roll production back to the previous version                             |
+|Command|Action|
+|---|---|
+|`bun run dev`|Vite dev server with hot reload|
+|`bun run test`|Generate, migrate, then run the node, workerd and Chromium test projects|
+|`bun run test:e2e`|Playwright against `wrangler dev`|
+|`bun run typecheck`|`bun check` plus `svelte-check` in each Svelte package|
+|`bun run lint` / `bun run format`|`bun fmt`, oxlint and the Svelte template rules|
+|`bun run check:invariants`|The repository rules in `scripts/rules.ts`|
+|`bun run check:deps` / `check:unused` / `check:dupes`|dependency-cruiser and sherif, knip, jscpd|
+|`bun run db:generate`|Create a migration from schema changes|
+|`bun run db:migrate`|Apply migrations (local, or `DATABASE_URL`)|
+|`bun run deploy:rollback`|Roll production back to the previous version|
 
 ### Deploy
 
@@ -152,43 +149,43 @@ Identity flows one way: `hooks.server.ts` resolves the session into `locals.user
 └── AGENTS.md        the invariants every change follows
 ```
 
-| Layer     | Choice                                                                           |
-| --------- | -------------------------------------------------------------------------------- |
-| Framework | SvelteKit 3 (Svelte 5 runes) on Workers via `@sveltejs/adapter-cloudflare`       |
-| Database  | Postgres through Hyperdrive: Neon, Supabase, RDS, self-hosted                    |
-| ORM       | Drizzle (`postgres.js`, `drizzle-kit` migrations) behind repository ports        |
-| Auth      | better-auth with the `organization` plugin                                       |
-| Billing   | Creem (Merchant of Record)                                                       |
-| i18n      | Paraglide JS 2, English only and wired for more                                  |
-| Forms     | Progressive `use:enhance` + zod v4 in the use case                               |
-| Styling   | Tailwind CSS v4 + `@lucide/svelte`                                               |
-| AI        | Vercel AI SDK + `workers-ai-provider` (opt-in)                                   |
-| Tests     | Vitest (node + workerd + Chromium), fast-check, Playwright                       |
-| Tooling   | Bun (mise), `bun fmt`, oxlint, dependency-cruiser, knip, jscpd, sherif, lefthook |
+|Layer|Choice|
+|---|---|
+|Framework|SvelteKit 3 (Svelte 5 runes) on Workers via `@sveltejs/adapter-cloudflare`|
+|Database|Postgres through Hyperdrive: Neon, Supabase, RDS, self-hosted|
+|ORM|Drizzle (`postgres.js`, `drizzle-kit` migrations) behind repository ports|
+|Auth|better-auth with the `organization` plugin|
+|Billing|Creem (Merchant of Record)|
+|i18n|Paraglide JS 2, English only and wired for more|
+|Forms|Progressive `use:enhance` + zod v4 in the use case|
+|Styling|Tailwind CSS v4 + `@lucide/svelte`|
+|AI|Vercel AI SDK + `workers-ai-provider` (opt-in)|
+|Tests|Vitest (node + workerd + Chromium), fast-check, Playwright|
+|Tooling|Bun (mise), `bun fmt`, oxlint, dependency-cruiser, knip, jscpd, sherif, lefthook|
 
 ## Documentation
 
 Every page is written for both you and the agent, and checked against the code.
 
-| Doc                                                                                                                                                                                           | What's inside                                              |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| [guides/local-development.md](docs/guides/local-development.md) · [guides/setup.md](docs/guides/setup.md)                                                                                     | Zero to running app to deployed                            |
-| [architecture/overview.md](docs/architecture/overview.md)                                                                                                                                     | The hexagon, the composition root, errors, scripts         |
-| [guides/adding-features.md](docs/guides/adding-features.md)                                                                                                                                   | The recipe: schema, repository, use case, route, UI, tests |
-| [architecture/database.md](docs/architecture/database.md)                                                                                                                                     | Hyperdrive caching, migrations, Neon, money types          |
-| [architecture/auth.md](docs/architecture/auth.md)                                                                                                                                             | Sign-in methods, organizations and permissions, email      |
-| [guides/accounts.md](docs/guides/accounts.md)                                                                                                                                                 | Settings, avatars, invites, onboarding, deletion           |
-| [architecture/multi-tenancy.md](docs/architecture/multi-tenancy.md)                                                                                                                           | Org as tenant, app-layer isolation, RLS                    |
-| [architecture/billing.md](docs/architecture/billing.md) · [architecture/plans.md](docs/architecture/plans.md)                                                                                 | Creem, webhooks, tiers, trials, quotas                     |
-| [architecture/notifications.md](docs/architecture/notifications.md) · [architecture/streaming.md](docs/architecture/streaming.md) · [architecture/realtime.md](docs/architecture/realtime.md) | SSE, reconnects, the WebSocket sidecar                     |
-| [architecture/cloudflare.md](docs/architecture/cloudflare.md) · [architecture/observability.md](docs/architecture/observability.md)                                                           | KV, R2, cron, queues, workflows, AI, logs                  |
-| [guides/blog.md](docs/guides/blog.md) · [architecture/newsletter.md](docs/architecture/newsletter.md) · [architecture/analytics.md](docs/architecture/analytics.md)                           | Content, double opt-in, consent-gated PostHog              |
-| [guides/i18n.md](docs/guides/i18n.md) · [DESIGN.md](DESIGN.md)                                                                                                                                | Paraglide, the component kit, styling rules                |
-| [guides/testing.md](docs/guides/testing.md)                                                                                                                                                   | The test layers, hooks and CI                              |
-| [architecture/security.md](docs/architecture/security.md) · [guides/ai-compliance.md](docs/guides/ai-compliance.md)                                                                           | Every defense, and AI transparency duties                  |
-| [guides/deploy.md](docs/guides/deploy.md) · [architecture/flags.md](docs/architecture/flags.md) · [architecture/backups.md](docs/architecture/backups.md)                                     | Provisioning, CI, flags, rollback, backups                 |
-| [guides/upgrading.md](docs/guides/upgrading.md)                                                                                                                                               | Pulling later template improvements into your project      |
-| [decisions/](docs/decisions/)                                                                                                                                                                 | Why the template is built this way, one ADR per decision   |
+|Doc|What's inside|
+|---|---|
+|[guides/local-development.md](docs/guides/local-development.md) · [guides/setup.md](docs/guides/setup.md)|Zero to running app to deployed|
+|[architecture/overview.md](docs/architecture/overview.md)|The hexagon, the composition root, errors, scripts|
+|[guides/adding-features.md](docs/guides/adding-features.md)|The recipe: schema, repository, use case, route, UI, tests|
+|[architecture/database.md](docs/architecture/database.md)|Hyperdrive caching, migrations, Neon, money types|
+|[architecture/auth.md](docs/architecture/auth.md)|Sign-in methods, organizations and permissions, email|
+|[guides/accounts.md](docs/guides/accounts.md)|Settings, avatars, invites, onboarding, deletion|
+|[architecture/multi-tenancy.md](docs/architecture/multi-tenancy.md)|Org as tenant, app-layer isolation, RLS|
+|[architecture/billing.md](docs/architecture/billing.md) · [architecture/plans.md](docs/architecture/plans.md)|Creem, webhooks, tiers, trials, quotas|
+|[architecture/notifications.md](docs/architecture/notifications.md) · [architecture/streaming.md](docs/architecture/streaming.md) · [architecture/realtime.md](docs/architecture/realtime.md)|SSE, reconnects, the WebSocket sidecar|
+|[architecture/cloudflare.md](docs/architecture/cloudflare.md) · [architecture/observability.md](docs/architecture/observability.md)|KV, R2, cron, queues, workflows, AI, logs|
+|[guides/blog.md](docs/guides/blog.md) · [architecture/newsletter.md](docs/architecture/newsletter.md) · [architecture/analytics.md](docs/architecture/analytics.md)|Content, double opt-in, consent-gated PostHog|
+|[guides/i18n.md](docs/guides/i18n.md) · [DESIGN.md](DESIGN.md)|Paraglide, the component kit, styling rules|
+|[guides/testing.md](docs/guides/testing.md)|The test layers, hooks and CI|
+|[architecture/security.md](docs/architecture/security.md) · [guides/ai-compliance.md](docs/guides/ai-compliance.md)|Every defense, and AI transparency duties|
+|[guides/deploy.md](docs/guides/deploy.md) · [architecture/flags.md](docs/architecture/flags.md) · [architecture/backups.md](docs/architecture/backups.md)|Provisioning, CI, flags, rollback, backups|
+|[guides/upgrading.md](docs/guides/upgrading.md)|Pulling later template improvements into your project|
+|[decisions/](docs/decisions/)|Why the template is built this way, one ADR per decision|
 
 ## Contributing
 
