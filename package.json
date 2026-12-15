@@ -52,20 +52,20 @@
 		"generate": "cd apps/web && bun scripts/ensure-dev-vars.ts && bun run cf-typegen && bun run i18n:compile"
 	},
 	"devDependencies": {
-		"@playwright/test": "^1.65.0",
+		"@playwright/test": "^1.65.2",
 		"@types/bun": "^1.4.4",
 		"@types/node": "^26.6.6",
 		"dependency-cruiser": "^18.7.2",
 		"eslint-plugin-svelte": "^3.24.1",
 		"eslint-plugin-unicorn": "^77.0.0",
 		"jscpd": "^5.4.0",
-		"knip": "^6.45.1",
+		"knip": "^6.53.0",
 		"known-css-properties": "^0.37.0",
-		"lefthook": "^2.2.2",
-		"oxlint": "^1.93.0",
+		"lefthook": "^2.3.2",
+		"oxlint": "^1.97.0",
 		"oxlint-tsgolint": "^7.0.2007",
 		"sherif": "^1.13.0",
-		"svelte": "^5.57.3",
+		"svelte": "^5.60.2",
 		"typescript": "^6.0.3",
 		"vitest": "^5.1.0"
 	}
